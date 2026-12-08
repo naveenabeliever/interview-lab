@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interview Lab</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Sofia+Sans+Condensed:wght@700;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a calm, serious coach; short sentences; one thing to do at a time.
+IDEA: an interview room: a waiting room (Home), a library (Learn), the hot seat (Mock Room), the HR desk (Submit, Marks).
+PICTURE: the live voice meter and the question card are the picture in the Mock Room; simple flat scenes in nuggets.
+COLOUR and TYPE: white, ink black, vermilion accent; Sofia Sans Condensed for titles, Instrument Sans for text.
+LAYOUT: one phone-width column, bottom tab bar, cards stacked; wider screens centre the column.
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#0b0b10,#f4efec);--soft:light-dark(#5b5b66,#b9aea8);--line:light-dark(#e6e2df,#3a2f2a);--card:light-dark(#faf8f6,#1d1613);--acc:#ff4a1c;--accInk:#ffffff;--good:light-dark(#0a7a45,#4fd18f);--warn:light-dark(#a15c00,#f0b35a);--bad:light-dark(#c2261b,#ff7a6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.55 "Instrument Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:84px}
+h1,h2,h3{font-family:"Sofia Sans Condensed","Arial Narrow",system-ui,sans-serif;line-height:1.05;margin:0 0 .4em;text-wrap:balance}
+h1{font-size:clamp(34px,8vw,48px);font-weight:800}
+h2{font-size:28px;font-weight:800}
+h3{font-size:21px;font-weight:700}
+p{margin:.3em 0 .8em}
+small,.soft{color:var(--soft)}
+.wrap{max-width:720px;margin:0 auto;padding:20px 16px}
+.hero{background:var(--acc);color:#fff;padding:28px 16px 24px}
+.hero .wrap{padding:0 16px}
+.hero p{color:#fff;opacity:.95;margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{appearance:none;border:0;border-radius:12px;min-height:46px;padding:10px 18px;font:600 16px/1.2 inherit;font-family:inherit;cursor:pointer;background:var(--ink);color:var(--bg)}
+.btn.acc{background:var(--acc);color:var(--accInk)}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,.tab:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input,textarea,select{width:100%;font:16px/1.45 inherit;font-family:inherit;padding:12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+textarea{min-height:120px;resize:vertical}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);z-index:10;padding-bottom:env(safe-area-inset-bottom)}
+.tab{appearance:none;background:none;border:0;color:var(--soft);font:600 12.5px/1.2 inherit;font-family:inherit;padding:8px 2px 10px;min-height:60px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
+.tab svg{width:24px;height:24px}
+.tab[aria-selected=true]{color:var(--acc)}
+.view{display:none}.view.on{display:block}
+.bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--acc);width:0;transition:width .4s}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap}
+.pill{display:inline-block;font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--line);color:var(--ink)}
+.pill.acc{background:var(--acc);color:#fff}
+.pill.good{background:var(--good);color:#fff}
+.list{list-style:none;padding:0;margin:0}
+.list li{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.list li:last-child{border:0}
+.num{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--line)}
+.num.done{background:var(--good);color:#fff}
+.num.today{background:var(--acc);color:#fff}
+.qcard{background:var(--ink);color:var(--bg);border-radius:16px;padding:20px;margin:12px 0}
+.qcard .qn{font-size:13px;opacity:.75;font-weight:600}
+.qcard .qt{font-size:22px;font-weight:600;line-height:1.3;margin-top:6px}
+.meter{height:64px;display:flex;align-items:flex-end;gap:3px;margin:12px 0}
+.meter i{flex:1;background:var(--acc);border-radius:3px 3px 0 0;min-height:2px;transition:height .1s}
+.big{font:800 40px/1 "Sofia Sans Condensed",system-ui,sans-serif}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat b{display:block;font:800 28px/1.1 "Sofia Sans Condensed",system-ui,sans-serif}
+.stat span{font-size:13px;color:var(--soft)}
+.tag-good{color:var(--good);font-weight:600}.tag-warn{color:var(--warn);font-weight:600}.tag-bad{color:var(--bad);font-weight:600}
+.transcript{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:15px}
+.hide{display:none!important}
+.note{border-left:4px solid var(--acc);padding:8px 12px;background:var(--card);border-radius:0 10px 10px 0;margin:10px 0}
+.player{border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
+.stage{aspect-ratio:16/10;position:relative;background:light-dark(#fff3ee,#24150f)}
+.stage svg{position:absolute;inset:0;width:100%;height:100%}
+.cap{padding:14px 16px;font-size:18px;line-height:1.45;min-height:96px}
+.cap b{color:var(--acc)}
+.ctrl{display:flex;gap:8px;padding:0 12px 12px;align-items:center}
+.dots{display:flex;gap:5px;flex:1;justify-content:center}
+.dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--acc)}
+.scene-in{animation:pop .5s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.scene-in{animation:none}.bar>i,.meter i{transition:none}}
+@media(min-width:760px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<section class="view on" id="v-home" aria-label="Home">
+  <div class="hero"><div class="wrap">
+    <h1>Interview Lab</h1>
+    <p>14 days to walk into any interview ready. Learn in short nuggets, practise with your own voice, and get measured feedback.</p>
+  </div></div>
+  <div class="wrap">
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h3 style="margin:0" id="dayTitle">Day 1 of 14</h3><span class="pill acc" id="phasePill">Launch</span></div>
+      <p id="todayTask" style="margin-top:10px"></p>
+      <div class="bar" aria-hidden="true"><i id="progBar"></i></div>
+      <p class="soft" style="margin:.5em 0 0" id="progText"></p>
+    </div>
+    <div class="card">
+      <h3>Your details</h3>
+      <p class="soft">Saved only on this phone, and printed on your reports.</p>
+      <label for="stName">Full name</label><input id="stName" autocomplete="name">
+      <label for="stRoll">Roll number</label><input id="stRoll">
+      <label for="stSpec">Specialisation</label>
+      <select id="stSpec"><option value="">Choose</option><option>Finance</option><option>Business Analytics</option><option>Finance and Business Analytics</option></select>
+    </div>
+    <h2 style="margin-top:22px">The 14-day plan</h2>
+    <ul class="list" id="planList"></ul>
+    <div class="note">Spend about 45 minutes a day. Do the nugget first, then the task, then the Mock Room. Submit at the end of every phase.</div>
+  </div>
+</section>
+
+<!-- LEARN -->
+<section class="view" id="v-learn" aria-label="Learn">
+  <div class="wrap">
+    <h1>Learn</h1>
+    <p>Ten nuggets of 2 to 3 minutes. Each shows a poor and a good example, then gives you a checklist and one task. New nuggets open as the plan reaches them.</p>
+    <div id="nuggetPlayerBox" class="hide">
+      <button class="btn ghost" id="backToList" style="margin-bottom:10px">Back to all nuggets</button>
+      <h2 id="ngTitle"></h2>
+      <div class="player">
+        <div class="stage" id="ngStage" aria-live="polite"></div>
+        <div class="cap" id="ngCap"></div>
+        <div class="ctrl">
+          <button class="btn ghost" id="ngPrev" aria-label="Previous scene">Back</button>
+          <div class="dots" id="ngDots"></div>
+          <button class="btn acc" id="ngPlay">Play</button>
+          <button class="btn ghost" id="ngNext" aria-label="Next scene">Next</button>
+        </div>
+      </div>
+      <div class="row" style="margin-top:8px"><label style="margin:0;font-weight:500"><input type="checkbox" id="ngVoice" style="width:auto;margin-right:6px" checked>Read aloud</label></div>
+      <div class="card" id="ngCheckBox"></div>
+      <div class="card" id="ngTaskBox"></div>
+      <button class="btn acc" id="ngDone" style="width:100%">Mark this nugget as done</button>
+    </div>
+    <ul class="list" id="nuggetList"></ul>
+  </div>
+</section>
+
+<!-- MOCK ROOM -->
+<section class="view" id="v-mock" aria-label="Mock Room">
+  <div class="wrap">
+    <h1>Mock Room</h1>
+    <p>A voice interview with questions written for your own resume and job description. The page measures your pace, pauses, voice and filler words. Your free AI app gives feedback on language and content.</p>
+
+    <!-- step 0: check -->
+    <div class="card" id="mStep0">
+      <h3>Step 1. Check your phone</h3>
+      <p>Use Chrome on an Android phone or a laptop, in a quiet place, with headphones if possible. Tap the button, allow the microphone, and say: <i>"Good morning, I am ready for my interview."</i></p>
+      <button class="btn acc" id="micCheck">Check microphone</button>
+      <div class="meter" id="chkMeter" aria-hidden="true"></div>
+      <p id="chkOut" aria-live="polite"></p>
+    </div>
+
+    <!-- step 1: setup -->
+    <div class="card" id="mStep1">
+      <h3>Step 2. Choose your mock and add your details</h3>
+      <label for="mType">Which mock is this?</label>
+      <select id="mType">
+        <option value="trial">Trial (3 questions, today in class)</option>
+        <option value="mock1">Mock 1, baseline (days 2 to 5)</option>
+        <option value="mock2">Mock 2 (days 6 to 9)</option>
+        <option value="final">Final mock (days 13 and 14, no retakes)</option>
+      </select>
+      <label for="resume">Your resume or AI-safe profile (paste text)</label>
+      <textarea id="resume" placeholder="Paste your resume text here. Remove phone number, email, address and any ID numbers first."></textarea>
+      <label for="jd">Job description (paste text)</label>
+      <textarea id="jd" placeholder="Paste one real job description you are targeting."></textarea>
+    </div>
+
+    <!-- step 2: questions -->
+    <div class="card" id="mStep2">
+      <h3>Step 3. Get your questions</h3>
+      <ol style="padding-left:20px;margin:0">
+        <li>Tap <b>Copy question prompt</b>.</li>
+        <li>Open ChatGPT or Claude, paste, and send.</li>
+        <li>Copy the numbered questions it gives you and paste them below.</li>
+      </ol>
+      <div class="row" style="margin-top:10px"><button class="btn" id="copyQPrompt">Copy question prompt</button><span id="copyQMsg" class="soft" aria-live="polite"></span></div>
+      <label for="qPaste">Paste the questions here</label>
+      <textarea id="qPaste" placeholder="1. Tell me about yourself.&#10;2. ..."></textarea>
+      <p id="qCount" class="soft" aria-live="polite"></p>
+      <button class="btn acc" id="startInterview" disabled>Start the interview</button>
+    </div>
+
+    <!-- step 3: live -->
+    <div id="mLive" class="hide">
+      <div class="note" id="calibNote">Stay silent for 2 seconds while the room noise is measured.</div>
+      <div class="qcard"><div class="qn" id="qNum"></div><div class="qt" id="qText"></div></div>
+      <div class="row" style="justify-content:space-between"><span class="pill" id="liveState">Get ready</span><span class="big" id="timer">2:00</span></div>
+      <div class="meter" id="liveMeter" aria-hidden="true"></div>
+      <div class="transcript" id="liveText" aria-live="polite" style="min-height:70px"></div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn ghost" id="repeatQ">Hear question again</button>
+        <button class="btn acc" id="ansBtn">Start answer</button>
+        <button class="btn ghost hide" id="redoBtn">Redo this answer</button>
+      </div>
+      <p class="soft" style="margin-top:10px">Look at the camera position on your phone as if it were the interviewer. Speak, then tap Done. Each answer stops by itself at 2 minutes.</p>
+    </div>
+
+    <!-- step 4: report -->
+    <div id="mReport" class="hide">
+      <h2>Your report</h2>
+      <div class="stats" id="sumStats"></div>
+      <div class="card"><h3>What this means</h3><div id="sumNotes"></div></div>
+      <div id="perQ"></div>
+      <div class="card">
+        <h3>Step 5. Get feedback on your language and content</h3>
+        <p>Tap <b>Copy feedback prompt</b>, paste it into ChatGPT or Claude, and read the feedback carefully. Practise the improved answers aloud.</p>
+        <div class="row"><button class="btn acc" id="copyFPrompt">Copy feedback prompt</button><span id="copyFMsg" class="soft" aria-live="polite"></span></div>
+      </div>
+      <div class="card">
+        <h3>Step 6. Save and submit</h3>
+        <p>Download your report. For the final mock, also download your audio. Then submit both in the Submit tab.</p>
+        <div class="row"><button class="btn" id="dlReport">Download report</button><button class="btn" id="dlAudio">Download audio</button><button class="btn ghost" id="copyReport">Copy report</button></div>
+        <p id="dlMsg" class="soft" aria-live="polite"></p>
+      </div>
+      <button class="btn ghost" id="newMock" style="width:100%">Start a new mock</button>
+    </div>
+  </div>
+</section>
+
+<!-- SUBMIT -->
+<section class="view" id="v-submit" aria-label="Submit">
+  <div class="wrap">
+    <h1>Submit</h1>
+    <p>Everything you submit goes to your trainer through one form. Submit at the end of each phase.</p>
+    <div class="card" id="formBox"></div>
+    <table>
+      <thead><tr><th>Phase</th><th>Submit</th><th class="n">By</th></tr></thead>
+      <tbody id="subTable"></tbody>
+    </table>
+    <div class="note">Audio files are large. Upload audio to your own Google Drive, set sharing to "Anyone with the link can view", and paste that link in the form.</div>
+  </div>
+</section>
+
+<!-- MARKS -->
+<section class="view" id="v-marks" aria-label="Marks">
+  <div class="wrap">
+    <h1>Marks</h1>
+    <p>This module is worth 40 marks. The biggest share is your final mock and how much you improve, so a weak start can still end well.</p>
+    <table><thead><tr><th>Component</th><th class="n">Marks</th></tr></thead><tbody id="marksTable"></tbody></table>
+    <h2 style="margin-top:24px">How answers are judged</h2>
+    <p>Every mock and trio round uses these seven points, scored 1 to 5.</p>
+    <ul class="list" id="rubricList"></ul>
+    <div class="note">Your own AI app's scores are for practice only. Your marks come from your actual answers, transcripts and measurements.</div>
+  </div>
+</section>
+
+<nav class="tabs" role="tablist" aria-label="Sections">
+  <button class="tab" role="tab" aria-selected="true" data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+  <button class="tab" role="tab" aria-selected="false" data-v="learn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="13" rx="2"/><path d="M10 9l5 2.5-5 2.5z" fill="currentColor"/></svg>Learn</button>
+  <button class="tab" role="tab" aria-selected="false" data-v="mock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Mock Room</button>
+  <button class="tab" role="tab" aria-selected="false" data-v="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Submit</button>
+  <button class="tab" role="tab" aria-selected="false" data-v="marks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 7h11M8 12h11M8 17h11M4 7h.01M4 12h.01M4 17h.01"/></svg>Marks</button>
+</nav>
+
+<script src="nuggets.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
