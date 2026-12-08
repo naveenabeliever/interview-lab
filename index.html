@@ -170,6 +170,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
       <p class="miclabel" id="chkLabel">Tap to check your microphone</p>
       <div class="wave" id="chkMeter" aria-hidden="true"></div>
       <p id="chkOut" aria-live="polite"></p>
+      <p class="soft asrNote" aria-live="polite"></p>
     </div>
 
     <!-- step 1: setup -->
@@ -212,8 +213,10 @@ td.n,th.n{text-align:right;white-space:nowrap}
       <p class="miclabel" id="ansLabel">Tap to answer</p>
       <div class="wave" id="liveMeter" aria-hidden="true"></div>
       <div class="transcript" id="liveText" aria-live="polite" style="min-height:70px"></div>
-      <details style="margin-top:10px"><summary class="soft">Words not appearing?</summary>
-        <p class="soft" style="margin:.5em 0">Your voice is still recorded and measured. To add the words, tap the box below and use the microphone key on your phone keyboard, then speak your answer again.</p>
+      <p class="soft asrNote" aria-live="polite"></p>
+      <button class="btn hide" id="skipAsr">Show my report without waiting</button>
+      <details style="margin-top:10px"><summary class="soft">Prefer to type this answer?</summary>
+        <p class="soft" style="margin:.5em 0">Speech to text runs on your phone after each answer. If it does not work for you, type your answer here before you tap to finish. Your voice is still recorded and measured.</p>
         <textarea id="typedAns" placeholder="Your answer in words (optional)"></textarea>
       </details>
       <div class="row" style="margin-top:12px;justify-content:center">
