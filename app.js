@@ -219,6 +219,10 @@
       var src = A.ctx.createMediaStreamSource(s);
       A.an = A.ctx.createAnalyser(); A.an.fftSize = 2048; A.buf = new Float32Array(A.an.fftSize);
       src.connect(A.an);
+      // raw samples for speech to text, kept only while an answer is being captured
+      A.sp = A.ctx.createScriptProcessor(4096, 1, 1); A.sink = A.ctx.createGain(); A.sink.gain.value = 0;
+      src.connect(A.sp); A.sp.connect(A.sink); A.sink.connect(A.ctx.destination);
+      A.sp.onaudioprocess = function (e) { if (A.cap) A.cap.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
       return s;
     });
   }
@@ -239,53 +243,83 @@
   }
 
   /* ---------- Speech recognition ---------- */
-  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  function makeRecognizer(onText) {
-    if (!SR) return null;
-    var r = new SR(), finalText = '', want = true;
-    r.lang = 'en-IN'; r.continuous = true; r.interimResults = true;
-    r.onresult = function (e) {
-      var interim = '';
-      for (var i = e.resultIndex; i < e.results.length; i++) {
-        if (e.results[i].isFinal) finalText += e.results[i][0].transcript.trim() + ' ';
-        else interim += e.results[i][0].transcript;
-      }
-      onText(finalText, interim);
+  function captureStart() { A.cap = []; }
+  function captureStop() {
+    var parts = A.cap || [], n = 0; A.cap = null;
+    parts.forEach(function (p) { n += p.length; });
+    var all = new Float32Array(n), o = 0;
+    parts.forEach(function (p) { all.set(p, o); o += p.length; });
+    return to16k(all, A.ctx.sampleRate);
+  }
+  function to16k(x, sr) {
+    if (sr === 16000) return x;
+    var r = sr / 16000, n = Math.floor(x.length / r), y = new Float32Array(n);
+    for (var i = 0; i < n; i++) {
+      var a = Math.floor(i * r), b = Math.min(x.length, Math.floor((i + 1) * r)), s = 0;
+      for (var j = a; j < b; j++) s += x[j];
+      y[i] = b > a ? s / (b - a) : x[a] || 0;
+    }
+    return y;
+  }
+  var ASR = { w: null, ready: false, failed: '', pct: 0, jobs: {}, n: 0 };
+  function asrNote() {
+    var t = ASR.failed ? 'Speech to text could not start on this phone. Your voice is still measured; you can type your answers.'
+      : ASR.ready ? 'Speech to text is ready on this phone.'
+      : ASR.w ? 'Getting speech to text ready' + (ASR.pct ? ': ' + ASR.pct + '%' : '') + '. This happens once; keep this page open.' : '';
+    document.querySelectorAll('.asrNote').forEach(function (el) { el.textContent = t; });
+  }
+  function asrFlush(err) { Object.keys(ASR.jobs).forEach(function (k) { var j = ASR.jobs[k]; delete ASR.jobs[k]; j('', err); }); }
+  function asrStart() {
+    if (ASR.w || ASR.failed) return;
+    try { ASR.w = new Worker('asr-worker.js', { type: 'module' }); } catch (e) { ASR.failed = 'worker'; asrNote(); return; }
+    ASR.w.onmessage = function (e) {
+      var m = e.data;
+      if (m.type === 'progress') { ASR.pct = m.pct; asrNote(); }
+      else if (m.type === 'ready') { ASR.ready = true; asrNote(); }
+      else if (m.type === 'error' && m.id === null) { ASR.failed = m.error || 'load'; asrNote(); asrFlush(ASR.failed); }
+      else if (ASR.jobs[m.id]) { var j = ASR.jobs[m.id]; delete ASR.jobs[m.id]; j(m.type === 'text' ? cleanText(m.text) : '', m.type === 'error' ? m.error : ''); }
     };
-    r.onerror = function (e) { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') want = false; r.lastError = e.error; };
-    r.onend = function () { if (want) { try { r.start(); } catch (e) { } } };
-    return {
-      start: function () { try { r.start(); } catch (e) { } },
-      stop: function () { want = false; try { r.stop(); } catch (e) { } },
-      text: function () { return finalText.trim(); },
-      error: function () { return r.lastError || ''; }
-    };
+    ASR.w.onerror = function (e) { ASR.failed = (e && e.message) || 'worker'; asrNote(); asrFlush(ASR.failed); };
+    ASR.w.postMessage({ type: 'load' });
+    asrNote();
+  }
+  function cleanText(t) { return String(t || '').replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function transcribe(audio) {
+    return new Promise(function (res) {
+      asrStart();
+      if (ASR.failed) return res({ text: '', error: ASR.failed });
+      if (audio.length < 8000) return res({ text: '', error: '' });
+      var id = ++ASR.n;
+      ASR.jobs[id] = function (t, err) { res({ text: t, error: err }); };
+      ASR.w.postMessage({ type: 'transcribe', id: id, audio: audio }, [audio.buffer]);
+    });
   }
 
   /* ---------- Mic check ---------- */
   $('micCheck').addEventListener('click', function () {
     var out = $('chkOut'); out.textContent = '';
-    $('chkLabel').textContent = 'Listening for 6 seconds. Speak now.';
+    $('chkLabel').textContent = 'Listening for 5 seconds. Speak now.';
     $('micCheck').disabled = true; $('micCheck').classList.add('live');
-    var heard = '', rec = makeRecognizer(function (f, i) { heard = (f + ' ' + i).trim(); showWords(out, f, i); });
+    asrStart();
     getMic().then(function () {
       if (A.ctx.state === 'suspended') A.ctx.resume();
-      if (rec) rec.start();
+      captureStart();
       var peak = 0, t0 = Date.now();
       var iv = setInterval(function () {
         var l = rms(readFrame()); peak = Math.max(peak, l); pushMeter(chkBars, l);
-        if (Date.now() - t0 > 6000) {
-          clearInterval(iv); if (rec) rec.stop(); $('micCheck').classList.remove('live'); $('micCheck').style.setProperty('--lv', 0); $('chkLabel').textContent = 'Tap to check again';
-          setTimeout(function () {
-            var micOk = peak > 0.02, txt = heard || (rec ? rec.text() : '');
-            var msg = [];
-            msg.push(micOk ? 'Microphone: working.' : 'Microphone: very quiet. Move closer or check permission.');
-            if (!SR) msg.push('Speech to text: not available in this browser. Use Chrome. Pace and pauses still work; word counts will not.');
-            else if (txt) msg.push('Speech to text: working. I heard: "' + txt + '"');
-            else msg.push('Speech to text: nothing heard yet' + (rec && rec.error() ? ' (' + rec.error() + ')' : '') + '. Try once more, a little louder. If it still fails, your report will skip word counts.');
-            out.textContent = msg.join(' ');
+        if (Date.now() - t0 > 5000) {
+          clearInterval(iv); $('micCheck').classList.remove('live'); $('micCheck').style.setProperty('--lv', 0);
+          var micOk = peak > 0.02, audio = captureStop();
+          var head = micOk ? 'Microphone: working.' : 'Microphone: very quiet. Move closer or check permission.';
+          $('chkLabel').textContent = 'Converting to text';
+          out.textContent = head + ' Converting your words to text. The first time takes a minute or two while the speech model downloads.';
+          transcribe(audio).then(function (r) {
+            if (r.text) out.textContent = head + ' Speech to text: working. I heard: "' + r.text + '"';
+            else if (r.error) out.textContent = head + ' Speech to text could not start (' + r.error + '). Check your internet and try again. Pauses and pitch still work without it.';
+            else out.textContent = head + ' Speech to text: no words found. Tap again and speak a little louder.';
+            $('chkLabel').textContent = 'Tap to check again';
             $('micCheck').disabled = false;
-          }, 900);
+          });
         }
       }, 100);
     }).catch(function () {
@@ -357,9 +391,10 @@
       if (mocks.final) { $('qCount').textContent = 'You have already completed the Final mock on this phone. It allows no retakes.'; return; }
     }
     $('startInterview').disabled = true;
+    asrStart();
     getMic().then(function (stream) {
       if (A.ctx.state === 'suspended') A.ctx.resume();
-      S = { type: type, qs: questions.slice(), i: 0, answers: [], chunks: [], startedAt: new Date() };
+      S = { type: type, qs: questions.slice(), i: 0, answers: [], jobs: [], chunks: [], startedAt: new Date() };
       var mt = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].filter(function (t) { return window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); })[0];
       try { S.rec = mt ? new MediaRecorder(stream, { mimeType: mt }) : new MediaRecorder(stream); S.mime = S.rec.mimeType || mt || 'audio/webm'; } catch (e) { S.rec = null; }
       if (S.rec) { S.rec.ondataavailable = function (e) { if (e.data && e.data.size) S.chunks.push(e.data); }; S.rec.start(1000); }
@@ -414,8 +449,8 @@
   function startAnswer() {
     try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) { }
     var cur = S.cur = { frames: [], t0: Date.now(), waitBefore: (Date.now() - S.qAskedAt) / 1000, text: '' };
-    cur.rec = makeRecognizer(function (f, i) { cur.text = f; showWords($('liveText'), f, i); });
-    if (cur.rec) cur.rec.start();
+    captureStart();
+    $('liveText').textContent = 'Your words appear here after you tap to finish.';
     $('ansBtn').classList.add('live'); $('ansBtn').setAttribute('aria-label', 'Finish answer'); $('ansLabel').textContent = 'Listening. Tap when you finish'; $('liveState').textContent = 'Recording your answer'; $('repeatQ').disabled = true; $('redoBtn').disabled = false;
     var sr = A.ctx.sampleRate;
     cur.iv = setInterval(function () {
@@ -431,21 +466,28 @@
   function stopAnswerCapture() {
     if (!S || !S.cur) return;
     clearInterval(S.cur.iv);
-    if (S.cur.rec) S.cur.rec.stop();
+    A.cap = null;
   }
   function finishAnswer() {
     var cur = S.cur; if (!cur || cur.finishing) return;
     cur.finishing = true;
     clearInterval(cur.iv);
     $('ansBtn').disabled = true; $('ansBtn').classList.remove('live'); $('ansBtn').setAttribute('aria-label', 'Start answer'); $('ansLabel').textContent = 'Saving'; $('liveState').textContent = 'Saving';
-    if (cur.rec) cur.rec.stop();
-    setTimeout(function () {
-      var text = (cur.rec ? cur.rec.text() : '') || cur.text || $('typedAns').value.trim() || '';
-      S.answers.push(analyse(S.qs[S.i], cur, text.trim()));
-      S.cur = null;
-      S.i++;
-      if (S.i < S.qs.length) askQuestion(); else endInterview();
-    }, 1200);
+    var audio = captureStop(), typed = $('typedAns').value.trim();
+    var a = analyse(S.qs[S.i], cur, typed);
+    S.answers.push(a);
+    if (!typed) {
+      $('liveText').textContent = 'Converting your answer to text…';
+      var job = transcribe(audio).then(function (r) {
+        applyText(a, r.text);
+        if (r.error) a.asrError = r.error;
+        if (S && !S.cur && !S.go && S.answers[S.answers.length - 1] === a) $('liveText').textContent = 'Your last answer was heard as: "' + (r.text || '(no words found)') + '"';
+      });
+      S.jobs.push(job);
+    }
+    S.cur = null;
+    S.i++;
+    setTimeout(function () { if (S.i < S.qs.length) askQuestion(); else endInterview(); }, 600);
   }
   function analyse(q, cur, text) {
     var fr = cur.frames, dur = fr.length ? fr[fr.length - 1].t : 0;
@@ -462,19 +504,24 @@
     var mean = ps.reduce(function (a, b) { return a + b; }, 0) / (ps.length || 1);
     var sd = ps.length > 10 ? Math.sqrt(ps.reduce(function (a, b) { return a + (b - mean) * (b - mean); }, 0) / ps.length) : null;
     var medHz = null; if (ps.length > 10) { var hz = fr.filter(function (f) { return f.p > 0; }).map(function (f) { return f.p; }).sort(function (a, b) { return a - b; }); medHz = Math.round(hz[Math.floor(hz.length / 2)]); }
-    var words = text ? text.split(/\s+/).filter(Boolean).length : 0;
-    var wpm = words && span > 3 ? Math.round(words / (span / 60)) : null;
-    var lower = ' ' + text.toLowerCase().replace(/[^a-z' ]/g, ' ').replace(/\s+/g, ' ') + ' ';
-    var fillers = {}; var fcount = 0;
-    FILLERS.forEach(function (f) { var m = lower.split(' ' + f + ' ').length - 1; if (m > 0) { fillers[f] = m; fcount += m; } });
     var loud = fr.filter(function (f) { return f.v; }).map(function (f) { return f.l; });
     var avgLoud = loud.reduce(function (a, b) { return a + b; }, 0) / (loud.length || 1);
-    return {
-      q: q, text: text, words: words, duration: Math.round(dur), speaking: Math.round(span), startDelay: Math.round((cur.waitBefore + first) * 10) / 10,
-      wpm: wpm, pauses: pauses.length, longestPause: pauses.length ? Math.round(Math.max.apply(null, pauses) * 10) / 10 : 0,
-      pitchSD: sd === null ? null : Math.round(sd * 10) / 10, pitchHz: medHz, fillers: fillers, fillerCount: fcount,
+    return applyText({
+      q: q, span: span, duration: Math.round(dur), speaking: Math.round(span), startDelay: Math.round((cur.waitBefore + first) * 10) / 10,
+      pauses: pauses.length, longestPause: pauses.length ? Math.round(Math.max.apply(null, pauses) * 10) / 10 : 0,
+      pitchSD: sd === null ? null : Math.round(sd * 10) / 10, pitchHz: medHz,
       voicedShare: fr.length ? Math.round(voicedIx.length / fr.length * 100) : 0, quiet: avgLoud < A.thresh * 1.6
-    };
+    }, text);
+  }
+  function applyText(a, text) {
+    text = String(text || '').trim();
+    var words = text ? text.split(/\s+/).filter(Boolean).length : 0;
+    var lower = ' ' + text.toLowerCase().replace(/[^a-z' ]/g, ' ').replace(/\s+/g, ' ') + ' ';
+    var fillers = {}, fcount = 0;
+    FILLERS.forEach(function (f) { var m = lower.split(' ' + f + ' ').length - 1; if (m > 0) { fillers[f] = m; fcount += m; } });
+    a.text = text; a.words = words; a.wpm = words && a.span > 3 ? Math.round(words / (a.span / 60)) : null;
+    a.fillers = fillers; a.fillerCount = fcount;
+    return a;
   }
   function endInterview() {
     $('liveState').textContent = 'Finishing';
@@ -486,8 +533,20 @@
       store('lastReport_' + S.type, reportText());
       showReport();
     }
-    if (S.rec && S.rec.state !== 'inactive') { S.rec.onstop = finish; try { S.rec.stop(); } catch (e) { finish(); } } else finish();
+    function stopRec() { if (S.rec && S.rec.state !== 'inactive') { S.rec.onstop = finish; try { S.rec.stop(); } catch (e) { finish(); } } else finish(); }
+    var total = S.jobs.length, done = 0, gone = false;
+    function go() { if (!gone) { gone = true; $('skipAsr').classList.add('hide'); stopRec(); } }
+    S.go = go;
+    if (!total) return go();
+    $('ansBtn').disabled = true; $('repeatQ').disabled = true; $('redoBtn').disabled = true;
+    $('ansLabel').textContent = 'Converting your answers to text';
+    function note() { $('liveText').textContent = 'Converting your answers to text: ' + done + ' of ' + total + ' done. Keep this page open.'; }
+    note();
+    S.jobs.forEach(function (j) { j.then(function () { done++; note(); }); });
+    Promise.all(S.jobs).then(go);
+    setTimeout(function () { if (!gone) $('skipAsr').classList.remove('hide'); }, 90000);
   }
+  $('skipAsr').addEventListener('click', function () { if (S && S.go) S.go(); });
 
   /* ---------- Report ---------- */
   function summary(ans) {
@@ -519,8 +578,8 @@
     notes.push('<p><b>Pace.</b> About 120 to 160 words per minute is comfortable for most listeners. These ranges are general speaking guidelines, not strict rules.</p>');
     notes.push('<p><b>Pauses.</b> A short pause to think is good. Silences longer than 5 seconds in the middle of an answer can sound unprepared.</p>');
     notes.push('<p><b>Pitch variation.</b> Below about 1.5 semitones the voice can sound flat or bored. A lively voice moves up and down naturally.</p>');
-    notes.push('<p><b>Filler words.</b> Phone speech recognition often drops "um" and "uh", so your real count may be higher. Listen to your audio to check.</p>');
-    if (!sm.words) notes.push('<p class="tag-warn">No words were captured. Speech to text may not work on this phone. Your pace and filler counts are missing, but pauses, pitch and timing are still measured.</p>');
+    notes.push('<p><b>Filler words.</b> Speech to text often drops "um" and "uh", so your real count may be higher. Listen to your audio to check.</p>');
+    if (!sm.words) notes.push('<p class="tag-warn">No words were captured. Speech to text did not work on this phone this time. Your pace and filler counts are missing, but pauses, pitch and timing are still measured.</p>');
     $('sumNotes').innerHTML = notes.join('');
     $('perQ').innerHTML = S.answers.map(function (a, i) {
       return '<div class="card"><small>Question ' + (i + 1) + '</small><h3 style="font-family:inherit;font-size:17px;font-weight:600;line-height:1.35">' + esc(a.q) + '</h3>' +
@@ -548,7 +607,7 @@
     return head.concat(body).join('\n');
   }
   function feedbackPrompt() {
-    return 'You are an experienced campus interview coach for MBA freshers in India. Below is my mock interview: the questions, my spoken answers (transcribed by phone speech recognition, so some words may be misheard), and measurements of my voice. Use my resume and the job description to judge fit.\n\n' +
+    return 'You are an experienced campus interview coach for MBA freshers in India. Below is my mock interview: the questions, my spoken answers (transcribed automatically by speech to text, so some words may be misheard), and measurements of my voice. Use my resume and the job description to judge fit.\n\n' +
       'Give me feedback in this order, in simple English:\n' +
       '1. Score me 1 to 5 on each: First impression; Structure and clarity; Evidence from my profile; Basic technical accuracy; Voice and delivery (use the measurements); Composure under pressure; Closing. One line of reason each.\n' +
       '2. Grammar and language: list my most important grammar or word-choice mistakes, quoted, with the corrected version. Ignore obvious speech-recognition errors.\n' +
