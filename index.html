@@ -106,7 +106,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
 <section class="view on" id="v-home" aria-label="Home">
   <div class="hero"><div class="wrap">
     <h1>Interview Lab</h1>
-    <p>14 days to walk into any interview ready. Learn in short nuggets, practise with your own voice, and get measured feedback.</p>
+    <p>14 days to walk into any interview ready. Learn in short nuggets, practise interviews by voice with Claude, and get clear feedback.</p>
   </div></div>
   <div class="wrap">
     <div class="card">
@@ -160,20 +160,20 @@ td.n,th.n{text-align:right;white-space:nowrap}
 <section class="view" id="v-mock" aria-label="Mock Room">
   <div class="wrap">
     <h1>Mock Room</h1>
-    <p>A voice interview with questions written for your own resume and job description. The page measures your pace, pauses, voice and filler words. Your free AI app gives feedback on language and content.</p>
+    <p>Your interviewer is Claude, a free AI app. It asks questions based on your own resume and job description, one at a time. You answer by voice with the microphone in the Claude app, and at the end Claude writes your report.</p>
 
-    <!-- step 0: check -->
+    <!-- step 1: set up -->
     <div class="card" id="mStep0">
-      <h3>Step 1. Check your phone</h3>
-      <p>Use Chrome on an Android phone or a laptop, in a quiet place, with headphones if possible. Tap the button, allow the microphone, and say: <i>"Good morning, I am ready for my interview."</i></p>
-      <button class="micbtn" id="micCheck" aria-label="Check microphone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-      <p class="miclabel" id="chkLabel">Tap to check your microphone</p>
-      <div class="wave" id="chkMeter" aria-hidden="true"></div>
-      <p id="chkOut" aria-live="polite"></p>
-      <p class="soft asrNote" aria-live="polite"></p>
+      <h3>Step 1. Set up the Claude app (once)</h3>
+      <ol style="padding-left:20px;margin:0">
+        <li>Install the free <b>Claude</b> app from the Play Store or App Store and sign in.</li>
+        <li>Open a new chat. Next to the message box there is a <b>microphone</b> button. Tap it, speak, and your words appear as text.</li>
+        <li>Practise once: say <i>"Good morning, I am ready for my interview."</i> and check the words are right.</li>
+      </ol>
+      <p class="soft" style="margin-bottom:0">Sit in a quiet place. Speak clearly at a normal pace, as you would to a real panel.</p>
     </div>
 
-    <!-- step 1: setup -->
+    <!-- step 2: setup -->
     <div class="card" id="mStep1">
       <h3>Step 2. Choose your mock and add your details</h3>
       <label for="mType">Which mock is this?</label>
@@ -183,67 +183,39 @@ td.n,th.n{text-align:right;white-space:nowrap}
         <option value="mock2">Mock 2 (days 6 to 9)</option>
         <option value="final">Final mock (days 13 and 14, no retakes)</option>
       </select>
+      <p class="note hide" id="finalNote">You have already saved a Final mock report on this phone. The Final mock allows no retakes.</p>
       <label for="resume">Your resume or AI-safe profile (paste text)</label>
       <textarea id="resume" placeholder="Paste your resume text here. Remove phone number, email, address and any ID numbers first."></textarea>
       <label for="jd">Job description (paste text)</label>
       <textarea id="jd" placeholder="Paste one real job description you are targeting."></textarea>
     </div>
 
-    <!-- step 2: questions -->
+    <!-- step 3: interview -->
     <div class="card" id="mStep2">
-      <h3>Step 3. Get your questions</h3>
+      <h3>Step 3. Take the interview in Claude</h3>
       <ol style="padding-left:20px;margin:0">
-        <li>Tap <b>Copy question prompt</b>.</li>
-        <li>Open ChatGPT or Claude, paste, and send.</li>
-        <li>Copy the numbered questions it gives you and paste them below.</li>
+        <li>Tap <b>Copy interview prompt</b>, then <b>Open Claude</b>.</li>
+        <li>Paste the prompt into a new chat and send it. Claude asks Question 1.</li>
+        <li>Tap the <b>microphone</b>, speak your answer, then send it. Do not type or polish your answers: speak them as you would in a real interview.</li>
+        <li>Keep going until Claude writes your <b>INTERVIEW LAB REPORT</b>.</li>
       </ol>
-      <div class="row" style="margin-top:10px"><button class="btn" id="copyQPrompt">Copy question prompt</button><span id="copyQMsg" class="soft" aria-live="polite"></span></div>
-      <label for="qPaste">Paste the questions here</label>
-      <textarea id="qPaste" placeholder="1. Tell me about yourself.&#10;2. ..."></textarea>
-      <p id="qCount" class="soft" aria-live="polite"></p>
-      <button class="btn acc" id="startInterview" disabled>Start the interview</button>
-    </div>
-
-    <!-- step 3: live -->
-    <div id="mLive" class="hide">
-      <div class="note" id="calibNote">Stay silent for 2 seconds while the room noise is measured.</div>
-      <div class="qcard"><div class="qn" id="qNum"></div><div class="qt" id="qText"></div></div>
-      <div class="row" style="justify-content:space-between"><span class="pill" id="liveState">Get ready</span><span class="big" id="timer">2:00</span></div>
-      <button class="micbtn" id="ansBtn" aria-label="Start answer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-      <p class="miclabel" id="ansLabel">Tap to answer</p>
-      <div class="wave" id="liveMeter" aria-hidden="true"></div>
-      <div class="transcript" id="liveText" aria-live="polite" style="min-height:70px"></div>
-      <p class="soft asrNote" aria-live="polite"></p>
-      <button class="btn hide" id="skipAsr">Show my report without waiting</button>
-      <details style="margin-top:10px"><summary class="soft">Prefer to type this answer?</summary>
-        <p class="soft" style="margin:.5em 0">Speech to text runs on your phone after each answer. If it does not work for you, type your answer here before you tap to finish. Your voice is still recorded and measured.</p>
-        <textarea id="typedAns" placeholder="Your answer in words (optional)"></textarea>
-      </details>
-      <div class="row" style="margin-top:12px;justify-content:center">
-        <button class="btn ghost" id="repeatQ">Hear question again</button>
-        <button class="btn ghost hide" id="redoBtn">Redo this answer</button>
-      </div>
-      <p class="soft" style="margin-top:10px">Look at your phone as if it were the interviewer. Tap the microphone, speak, and tap it again when you finish. Each answer stops by itself at 2 minutes.</p>
+      <div class="row" style="margin-top:12px"><button class="btn acc" id="copyIPrompt">Copy interview prompt</button><a class="btn" id="openAI" href="https://claude.ai/new" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Open Claude</a></div>
+      <p id="copyIMsg" class="soft" aria-live="polite"></p>
     </div>
 
     <!-- step 4: report -->
-    <div id="mReport" class="hide">
-      <h2>Your report</h2>
-      <div class="stats" id="sumStats"></div>
-      <div class="card"><h3>What this means</h3><div id="sumNotes"></div></div>
-      <div id="perQ"></div>
-      <div class="card">
-        <h3>Step 5. Get feedback on your language and content</h3>
-        <p>Tap <b>Copy feedback prompt</b>, paste it into ChatGPT or Claude, and read the feedback carefully. Practise the improved answers aloud.</p>
-        <div class="row"><button class="btn acc" id="copyFPrompt">Copy feedback prompt</button><span id="copyFMsg" class="soft" aria-live="polite"></span></div>
-      </div>
-      <div class="card">
-        <h3>Step 6. Save and submit</h3>
-        <p>Download your report. For the final mock, also download your audio. Then submit both in the Submit tab.</p>
-        <div class="row"><button class="btn" id="dlReport">Download report</button><button class="btn" id="dlAudio">Download audio</button><button class="btn ghost" id="copyReport">Copy report</button></div>
+    <div class="card" id="mReport">
+      <h3>Step 4. Save your report</h3>
+      <p>In Claude, copy the whole last message that starts with <b>INTERVIEW LAB REPORT</b> and paste it below.</p>
+      <textarea id="reportPaste" placeholder="INTERVIEW LAB REPORT&#10;Mock: ..."></textarea>
+      <button class="btn acc" id="saveReport" style="margin-top:10px">Save my report</button>
+      <p id="saveMsg" class="soft" aria-live="polite"></p>
+      <div id="repActions" class="hide">
+        <div class="row"><button class="btn" id="dlReport">Download report</button><button class="btn ghost" id="copyReport">Copy report</button></div>
         <p id="dlMsg" class="soft" aria-live="polite"></p>
+        <p>For Mock 1, Mock 2 and the Final mock, also use Claude's <b>Share</b> option on the chat to copy a link to it. Submit the report and the chat link in the Submit tab.</p>
+        <button class="btn ghost" id="newMock" style="width:100%">Start a new mock</button>
       </div>
-      <button class="btn ghost" id="newMock" style="width:100%">Start a new mock</button>
     </div>
   </div>
 </section>
@@ -258,7 +230,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
       <thead><tr><th>Phase</th><th>Submit</th><th class="n">By</th></tr></thead>
       <tbody id="subTable"></tbody>
     </table>
-    <div class="note">Audio files are large. Upload audio to your own Google Drive, set sharing to "Anyone with the link can view", and paste that link in the form.</div>
+    <div class="note">For each mock, paste your Claude report and your Claude chat link (from Claude's Share option) in the form. Screenshots: upload to your own Google Drive, set sharing to "Anyone with the link can view", and paste that link.</div>
   </div>
 </section>
 
