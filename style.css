@@ -202,3 +202,10 @@ kbd{font:600 13px "Inter";background:#fff;border:1px solid #cfd6e6;border-bottom
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#14295e;color:#fff;padding:10px 18px;border-radius:999px;font-size:14.5px;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:60;transition:opacity .4s}
 @media (max-width:860px){.toast{bottom:84px}}
+.authTabs{display:flex;gap:6px;background:#eef2fb;border-radius:12px;padding:4px;margin-bottom:12px}
+.authTabs button{flex:1;border:0;background:transparent;padding:9px 10px;border-radius:9px;font:inherit;font-weight:600;color:#3a4560;cursor:pointer}
+.authTabs button[aria-pressed="true"]{background:#fff;color:#14295e;box-shadow:0 1px 4px rgba(20,41,94,.15)}
+.pwRow{display:flex;gap:8px}.pwRow input{flex:1}
+.eye{border:1px solid var(--line);background:#fff;border-radius:10px;padding:0 12px;font:inherit;font-size:13.5px;cursor:pointer;color:#3a4560}
+.tick{display:flex;gap:10px;align-items:flex-start;font-weight:500;font-size:14px;line-height:1.45;margin-top:12px}
+.tick input{width:auto;margin-top:3px}

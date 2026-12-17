@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 
@@ -173,19 +173,19 @@
 <!-- details modal -->
 <div class="modal hide" id="detailsModal" role="dialog" aria-modal="true" aria-labelledby="dmTitle">
   <div class="modalBox formBox">
-    <h2 id="dmTitle">Your details</h2>
-    <p class="soft" style="margin:0">Your trainer uses these to see which videos you have watched. They are printed on your reports.</p>
-    <label for="stName">Full name (as in college records)</label><input id="stName" autocomplete="name">
-    <label for="stRoll">Roll number</label><input id="stRoll" autocomplete="off">
-    <label for="stSpec">Specialisation</label>
-    <select id="stSpec"><option value="">Choose</option><option>Finance</option><option>Business Analytics</option><option>Finance and Business Analytics</option></select>
+    <div class="authTabs" id="authTabs"><button id="tabLogin" aria-pressed="true">Log in</button><button id="tabSignup" aria-pressed="false">First time? Sign up</button></div>
+    <h2 id="dmTitle">Log in</h2>
+    <p class="soft" id="dmIntro" style="margin:0">Enter your full name, roll number and password.</p>
+    <div id="fName"><label for="stName">Full name (as in college records)</label><input id="stName" autocomplete="off"></div>
+    <div id="fRoll"><label for="stRoll">Roll number</label><input id="stRoll" autocomplete="off"></div>
+    <div id="fSpec"><label for="stSpec">Specialisation</label>
+    <select id="stSpec"><option value="">Choose</option><option>Finance</option><option>Business Analytics</option><option>Finance and Business Analytics</option></select></div>
+    <div id="fPw"><label for="stPw">Password <span class="soft" id="pwHint" style="font-weight:400">(at least 6 characters)</span></label><div class="pwRow"><input id="stPw" type="password" autocomplete="off"><button type="button" class="eye" id="pwEye" aria-label="Show password">Show</button></div></div>
+    <div id="fPw2"><label for="stPw2">Re-enter password</label><input id="stPw2" type="password" autocomplete="off"></div>
+    <label id="fTick" class="tick"><input type="checkbox" id="stTick"> I will remember my password, and my details above are correct. I know I cannot change them later.</label>
+    <div class="dmNote lock hide" id="dmLocked">&#128274; <b>Your details are locked.</b> If something is wrong, or you forget your password, please tell your trainer.</div>
     <p class="err" id="dmErr" aria-live="polite"></p>
-    <div class="dmNote hide" id="dmConfirm"><b>Please check once more.</b> After you save, you cannot change your name, roll number or specialisation. Your trainer's records and all your reports use them.</div>
-    <div class="dmNote lock hide" id="dmLocked">&#128274; <b>Your details are saved and locked.</b> If something is wrong, please tell your trainer.
-      <a href="#" id="dmUnlockLink" class="unl">Trainer: unlock</a>
-      <span id="dmUnlockBox" class="hide" style="display:flex;gap:8px;margin-top:8px"><input id="dmCode" placeholder="Trainer code" autocomplete="off" style="flex:1"><button class="btn sm" id="dmUnlock">Unlock</button></span>
-    </div>
-    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:8px"><button class="btn ghost" id="dmCancel">Cancel</button><button class="btn acc" id="dmSave">Save</button></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:8px"><button class="btn ghost hide" id="dmCancel">Close</button><button class="btn ghost hide" id="dmLogout">Log out</button><button class="btn acc" id="dmSave">Log in</button></div>
   </div>
 </div>
 
@@ -207,6 +207,6 @@
 <script src="config.js?v=3"></script>
 <script src="prompts.js?v=2"></script>
 <script src="report.js?v=2"></script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

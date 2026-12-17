@@ -6,6 +6,11 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem("il_" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem("il_" + k, JSON.stringify(v)); } catch (e) {} }
 };
+const SS = {
+  get(k, d) { try { const v = sessionStorage.getItem("il_" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { if (v == null) sessionStorage.removeItem("il_" + k); else sessionStorage.setItem("il_" + k, JSON.stringify(v)); } catch (e) {} }
+};
+const authNow = () => { const a = SS.get("auth", null), st = LS.get("student", null); return a && st && a.roll === st.roll ? a : null; };
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const allVideos = () => C.segments.flatMap(s => s.videos.map(v => Object.assign({ seg: s.id, segTitle: s.title }, v)));
 
@@ -21,7 +26,7 @@ function track(type, item, value, extra) {
 let flushing = false;
 /* saved progress that follows the student to any laptop (videos, resume points, finished mocks) */
 function stateBody() {
-  const st = LS.get("student", null);
+  const st = authNow();
   if (!st || !LS.get("dirty", 0)) return null;
   return { roll: st.roll, name: st.name, data: { watch: LS.get("watch", {}), pos: LS.get("pos", {}), results: LS.get("results", {}) } };
 }
@@ -35,18 +40,25 @@ function mergeIn(d) {
   LS.set("watch", w); LS.set("pos", pos); LS.set("results", res);
   return { videos: Object.values(w).filter(v => v >= C.watchedAt).length, mocks: Object.keys(res).length };
 }
-async function fetchState(st) {
+async function fetchState(a) {
   if (!C.trackUrl) return { status: "offline" };
-  const r = await fetch(`${C.trackUrl}?roll=${encodeURIComponent(st.roll)}&name=${encodeURIComponent(st.name)}`);
+  const r = await fetch(`${C.trackUrl}?roll=${encodeURIComponent(a.roll)}&name=${encodeURIComponent(a.name)}&pw=${encodeURIComponent(a.pw || "")}`);
   return r.json();
+}
+function postBody() {
+  const a = authNow(); if (!a) return null;
+  const q = LS.get("queue", []).filter(e => e.roll === a.roll), state = stateBody();
+  if (!q.length && !state) return null;
+  return { q, state, body: JSON.stringify({ auth: { roll: a.roll, name: a.name, pw: a.pw }, events: q, state }) };
 }
 async function flush() {
   if (flushing || !C.trackUrl) return;
-  const q = LS.get("queue", []), state = stateBody(); if (!q.length && !state) return;
+  const pb = postBody(); if (!pb) return;
+  const { q, state } = pb;
   flushing = true;
   try {
-    await fetch(C.trackUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ events: q, state }) });
-    LS.set("queue", LS.get("queue", []).slice(q.length));
+    await fetch(C.trackUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: pb.body });
+    LS.set("queue", LS.get("queue", []).filter(e => !q.includes(e)).filter(e => !q.some(x => x.at === e.at && x.type === e.type && x.item === e.item)));
     if (state) LS.set("dirty", 0);
   } catch (e) { /* offline: keep the queue and try again later */ }
   flushing = false;
@@ -54,8 +66,8 @@ async function flush() {
 window.addEventListener("online", flush);
 window.addEventListener("pagehide", () => {
   if (!C.trackUrl || !navigator.sendBeacon) return;
-  const q = LS.get("queue", []), state = stateBody(); if (!q.length && !state) return;
-  if (navigator.sendBeacon(C.trackUrl, new Blob([JSON.stringify({ events: q, state })], { type: "text/plain;charset=utf-8" }))) { LS.set("queue", []); LS.set("dirty", 0); }
+  const pb = postBody(); if (!pb) return;
+  if (navigator.sendBeacon(C.trackUrl, new Blob([pb.body], { type: "text/plain;charset=utf-8" }))) { LS.set("queue", []); LS.set("dirty", 0); }
 });
 setTimeout(flush, 1500);
 
@@ -94,78 +106,98 @@ document.querySelectorAll(".stepper a").forEach(a => a.addEventListener("click",
 const AVATAR = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#eaf0ff"/><path d="M8 37c1.5-7 6.5-10 12-10s10.5 3 12 10" fill="#1f3f8f"/><path d="M15.5 27.5 20 33l4.5-5.5" fill="#fff"/><circle cx="20" cy="17.5" r="6.5" fill="#f2c9a0"/><path d="M13.5 16.5c0-4.5 3-7 6.5-7s6.5 2.5 6.5 7c-1.2-2-3.4-3.2-6.5-3.2s-5.3 1.2-6.5 3.2z" fill="#2b2b3a"/><path d="M9 9.5 20 5l11 4.5-11 4.5z" fill="#14295e"/><path d="M28 10.5v5" stroke="#e3b04b" stroke-width="1.6" stroke-linecap="round"/><circle cx="28" cy="16" r="1.3" fill="#e3b04b"/></svg>';
 let afterDetails = null;
 function renderWho() {
-  const st = LS.get("student", null);
+  const st = authNow() && LS.get("student", null);
   $("whoAv").innerHTML = AVATAR;
-  $("whoName").textContent = st ? `${st.name.split(" ")[0]} · ${st.roll}` : "Add your details";
+  $("whoName").textContent = st ? `${st.name.split(" ")[0]} · ${st.roll}` : "Log in";
 }
-const UNLOCK_HASH = "f772f916f70e1c43bc54c976b7675102ff7fbc331ab967bd14a6f7bf76b60a30";
-let confirmStep = false;
-function setLockedUI(locked) {
-  ["stName", "stRoll", "stSpec"].forEach(id => $(id).disabled = locked);
-  $("dmSave").disabled = locked;
-  $("dmCancel").textContent = locked ? "Close" : "Cancel";
-  $("dmLocked").classList.toggle("hide", !locked);
-  $("dmUnlockBox").classList.add("hide"); $("dmUnlockLink").classList.remove("hide"); $("dmCode").value = "";
+async function pwCode(roll, pw) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("IL|" + roll + "|" + pw));
+  return [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, "0")).join("");
 }
-function askDetails(then) {
-  const st = LS.get("student", {}) || {};
-  $("stName").value = st.name || ""; $("stRoll").value = st.roll || ""; $("stSpec").value = st.spec || "";
-  $("dmErr").textContent = ""; afterDetails = then || null;
-  confirmStep = false; $("dmConfirm").classList.add("hide"); $("dmSave").textContent = "Save";
-  const locked = !!(st.name && st.locked !== false);
-  setLockedUI(locked);
-  $("detailsModal").classList.remove("hide"); if (!locked) setTimeout(() => $("stName").focus(), 50);
+let authMode = "login"; // login | signup | setpw | account
+function setMode(m) {
+  authMode = m;
+  const show = (id, on) => $(id).classList.toggle("hide", !on);
+  const acct = m === "account";
+  show("authTabs", m === "login" || m === "signup");
+  $("tabLogin").setAttribute("aria-pressed", m === "login"); $("tabSignup").setAttribute("aria-pressed", m === "signup");
+  $("dmTitle").textContent = { login: "Log in", signup: "Create your account", setpw: "Set a new password", account: "Your details" }[m];
+  $("dmIntro").textContent = { login: "Enter your full name, roll number and password.", signup: "Do this only once. Your trainer uses these details to see your progress, and they are printed on your reports.", setpw: "Your trainer has reset your password. Create a new one.", account: "Your trainer uses these to see your progress. They are printed on your reports." }[m];
+  show("fSpec", m === "signup" || acct); show("fPw", !acct); show("fPw2", m === "signup" || m === "setpw"); show("fTick", m === "signup" || m === "setpw");
+  $("pwHint").classList.toggle("hide", m === "login");
+  ["stName", "stRoll", "stSpec"].forEach(id => $(id).disabled = acct || m === "setpw");
+  show("dmLocked", acct); show("dmCancel", acct); show("dmLogout", acct); show("dmSave", !acct);
+  $("dmSave").textContent = { login: "Log in", signup: "Save and lock", setpw: "Save new password", account: "" }[m];
+  $("dmErr").textContent = ""; $("stPw").value = ""; $("stPw2").value = ""; $("stTick").checked = false;
 }
-function needDetails(then) { if (LS.get("student", null)) then(); else askDetails(then); }
-$("whoBtn").onclick = () => askDetails();
-$("dmCancel").onclick = () => {
-  if (confirmStep) { confirmStep = false; $("dmConfirm").classList.add("hide"); $("dmSave").textContent = "Save"; $("dmCancel").textContent = "Cancel"; ["stName", "stRoll", "stSpec"].forEach(id => $(id).disabled = false); return; }
-  $("detailsModal").classList.add("hide");
-};
-$("dmUnlockLink").onclick = e => { e.preventDefault(); $("dmUnlockLink").classList.add("hide"); $("dmUnlockBox").classList.remove("hide"); $("dmCode").focus(); };
-$("dmUnlock").onclick = async () => {
-  const code = $("dmCode").value.trim().toUpperCase();
-  let h = "";
-  try { const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code)); h = [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, "0")).join(""); } catch (e) {}
-  if (h !== UNLOCK_HASH) { $("dmErr").textContent = "That trainer code is not right."; return; }
-  const st = LS.get("student", {}); st.locked = false; LS.set("student", st);
-  $("dmErr").textContent = ""; setLockedUI(false); $("stName").focus();
-};
+function openAuth(mode) {
+  const st = LS.get("student", null);
+  if (mode === "account") { $("stName").value = st.name; $("stRoll").value = st.roll; $("stSpec").value = st.spec; }
+  else { $("stName").value = ""; $("stRoll").value = ""; $("stSpec").value = ""; }
+  setMode(mode);
+  $("detailsModal").classList.remove("hide");
+  if (mode !== "account") setTimeout(() => $("stName").focus(), 50);
+}
+function needDetails(then) { if (authNow()) then(); else openAuth("login"); }
+$("whoBtn").onclick = () => openAuth(authNow() ? "account" : "login");
+$("tabLogin").onclick = () => { const n = $("stName").value, r = $("stRoll").value; setMode("login"); $("stName").value = n; $("stRoll").value = r; };
+$("tabSignup").onclick = () => { const n = $("stName").value, r = $("stRoll").value; setMode("signup"); $("stName").value = n; $("stRoll").value = r; };
+$("dmCancel").onclick = () => $("detailsModal").classList.add("hide");
+$("dmLogout").onclick = () => { flush(); SS.set("auth", null); $("detailsModal").classList.add("hide"); renderWho(); openAuth("login"); };
+$("pwEye").onclick = () => { const t = $("stPw").type === "password"; $("stPw").type = $("stPw2").type = t ? "text" : "password"; $("pwEye").textContent = t ? "Hide" : "Show"; };
+["stName", "stRoll", "stPw", "stPw2"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") $("dmSave").click(); }));
+const PROGRESS_KEYS = ["watch", "pos", "results", "pastes", "inputs", "timer", "where", "queue", "dirty"];
+function becomeStudent(st, pw, data) {
+  const old = LS.get("student", null);
+  if (!old || old.roll !== st.roll) { // someone else used this laptop before: start clean
+    PROGRESS_KEYS.forEach(k => localStorage.removeItem("il_" + k));
+    Object.assign(WHERE, { v: "home", seg: "before", mock: 0, step: "", vid: "" });
+    ["resume", "jd", "resultPaste"].forEach(id => { if ($(id)) $(id).value = ""; });
+    renderMock.init = false; segOn = "before";
+  }
+  LS.set("student", { name: st.name, roll: st.roll, spec: st.spec, locked: true });
+  SS.set("auth", { roll: st.roll, name: st.name, spec: st.spec, pw });
+  return mergeIn(data);
+}
+async function verify(a) { try { return await fetchState(a); } catch (e) { return { status: "offline" }; } }
 $("dmSave").onclick = async () => {
   const name = $("stName").value.trim().replace(/\s+/g, " "), roll = $("stRoll").value.trim().toUpperCase().replace(/\s+/g, ""), spec = $("stSpec").value;
-  if (name.length < 3) return $("dmErr").textContent = "Please enter your full name.";
-  if (roll.length < 3) return $("dmErr").textContent = "Please enter your roll number.";
-  if (!spec) return $("dmErr").textContent = "Please choose your specialisation.";
-  $("dmErr").textContent = "";
-  if (!confirmStep) {
-    confirmStep = true; $("dmConfirm").classList.remove("hide");
-    ["stName", "stRoll", "stSpec"].forEach(id => $(id).disabled = true);
-    $("dmSave").textContent = "Yes, save and lock"; $("dmCancel").textContent = "Go back and edit";
-    return;
+  const pw = $("stPw").value, err = t => { $("dmErr").textContent = t; };
+  if (name.length < 3) return err("Please enter your full name.");
+  if (roll.length < 3) return err("Please enter your roll number.");
+  if (authMode === "signup" && !spec) return err("Please choose your specialisation.");
+  if (!pw) return err("Please enter your password.");
+  if (authMode !== "login") {
+    if (pw.length < 6) return err("Your password needs at least 6 characters.");
+    if (pw !== $("stPw2").value) return err("The two passwords do not match. Please type them again.");
+    if (!$("stTick").checked) return err("Please tick the box to confirm.");
   }
-  $("dmSave").disabled = true; $("dmSave").textContent = "Checking...";
-  let got = null;
-  try { got = await fetchState({ roll, name }); } catch (e) { got = { status: "offline" }; }
-  $("dmSave").disabled = false;
-  if (got.status === "taken") {
-    $("dmSave").textContent = "Yes, save and lock";
-    $("dmErr").textContent = "This roll number is already registered under a different name. Type your name exactly as you did the first time. If you think this is a mistake, tell your trainer.";
-    return;
+  err(""); $("dmSave").disabled = true; const label = $("dmSave").textContent; $("dmSave").textContent = "Please wait...";
+  const done = () => { $("dmSave").disabled = false; $("dmSave").textContent = label; };
+  const code = await pwCode(roll, pw);
+  let got = await verify({ roll, name, pw: code });
+  if (got.status === "offline" || got.error) { done(); return err("Could not reach the server. Check your internet and try again."); }
+  if (authMode === "login") {
+    if (got.status === "new") { done(); return err("No account found for this roll number. If this is your first time, click \"First time? Sign up\"."); }
+    if (got.status === "setpw") { done(); setMode("setpw"); $("stName").value = name; $("stRoll").value = roll; return; }
+    if (got.status !== "ok") { done(); return err("Your name, roll number or password is not right. Please check and try again."); }
+  } else {
+    if (authMode === "signup" && got.status !== "new") { done(); return err(got.status === "setpw" ? "This roll number already has an account. Click \"Log in\"." : "This roll number already has an account. Click \"Log in\". If it is not yours, tell your trainer."); }
+    if (authMode === "setpw" && got.status !== "setpw") { done(); return err("Please log in again."); }
+    const st0 = { roll, name, spec: spec || got.spec || "" };
+    await fetch(C.trackUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ auth: { roll, name, pw: code, spec: st0.spec }, events: [{ roll, name, spec: st0.spec, type: "hello", item: authMode, value: 1, at: new Date().toISOString() }] }) }).catch(() => {});
+    await new Promise(r => setTimeout(r, 1200));
+    got = await verify({ roll, name, pw: code });
+    if (got.status !== "ok") { done(); return err("Your account could not be saved. Please try again in a minute."); }
   }
-  confirmStep = false;
-  const old = LS.get("student", null);
-  const finalSpec = got.status === "ok" && got.spec ? got.spec : spec;
-  const finalName = got.status === "ok" && got.name ? got.name : name;
-  LS.set("student", { name: finalName, roll, spec: finalSpec, locked: true });
+  done();
+  const n = becomeStudent({ roll, name: got.name || name, spec: got.spec || spec }, code, got.data);
   $("detailsModal").classList.add("hide"); renderWho();
-  if (got.status === "ok") {
-    const n = mergeIn(got.data);
-    toast(`Welcome back, ${esc(finalName.split(" ")[0])}. Your progress is loaded: ${n.videos} video${n.videos === 1 ? "" : "s"} watched, ${n.mocks} mock${n.mocks === 1 ? "" : "s"} finished.`, 7000);
-  } else if (got.status === "offline") toast("Saved on this laptop. Your progress will sync when the internet is back.", 6000);
-  if (!old || old.roll !== roll || old.name !== finalName || old.spec !== finalSpec) track("hello", "site", 1);
+  const first = esc((got.name || name).split(" ")[0]);
+  if (authMode === "login" && (n.videos || n.mocks)) toast(`Welcome back, ${first}. Your progress is loaded: ${n.videos} video${n.videos === 1 ? "" : "s"} watched, ${n.mocks} mock${n.mocks === 1 ? "" : "s"} finished.`, 7000);
+  else toast(authMode === "login" ? `Welcome back, ${first}.` : `Welcome, ${first}. Your account is ready.`, 5000);
   markDirty(true);
-  const f = afterDetails; afterDetails = null; if (f) f();
-  go(WHERE.v || "home", false); renderHome();
+  resumeWhere(false);
 };
 
 /* ---------- home ---------- */
@@ -268,7 +300,7 @@ $("playerModal").addEventListener("click", e => { if (e.target.id === "playerMod
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
   if (!$("playerModal").classList.contains("hide")) closePlayer();
-  else if (!$("detailsModal").classList.contains("hide")) $("detailsModal").classList.add("hide");
+  else if (!$("detailsModal").classList.contains("hide") && authMode === "account") $("detailsModal").classList.add("hide");
 });
 
 /* ---------- mock room ---------- */
@@ -398,23 +430,28 @@ window.addEventListener("scroll", () => {
 }, { passive: true });
 
 /* ---------- start ---------- */
-renderWho();
-(function start() {
-  const st = LS.get("student", null), h = location.hash.slice(1);
-  const v = ["home", "learn", "mock"].includes(h) ? h : (st ? WHERE.v : "home");
-  go(v, false);
-  if (h !== v) history.replaceState(null, "", "#" + v);
-  if (!st) return;
-  fetchState(st).then(got => {
-    if (got && got.status === "ok") { mergeIn(got.data); if (WHERE.v === "home") renderHome(); if (WHERE.v === "learn" && !cur) renderLearn(); if (WHERE.v === "mock") renderMock(); markDirty(); }
-  }).catch(() => {});
+function resumeWhere(greet) {
+  const st = LS.get("student", null); if (!st) return;
+  const v = WHERE.v || "home";
+  go(v, false); history.replaceState(null, "", "#" + v);
   if (v === "mock" && WHERE.step && WHERE.step !== "ms1") { const el = $(WHERE.step); if (el) setTimeout(() => el.scrollIntoView({ block: "start" }), 60); }
-  const first = esc(st.name.split(" ")[0]);
   const lv = WHERE.vid && allVideos().find(x => x.id === WHERE.vid);
   const pos = lv ? (LS.get("pos", {})[lv.id] || 0) : 0;
   if (lv && pos > 5) {
-    const t = toast(`Welcome back, ${first}. <button class="btn acc sm" id="tCont" style="margin-left:8px">Continue Video ${esc(lv.n)} from ${Math.floor(pos / 60)}:${String(pos % 60).padStart(2, "0")}</button>`, 12000);
+    const t = toast(`${greet ? `Welcome back, ${esc(st.name.split(" ")[0])}. ` : ""}<button class="btn acc sm" id="tCont" style="margin-left:8px">Continue Video ${esc(lv.n)} from ${Math.floor(pos / 60)}:${String(pos % 60).padStart(2, "0")}</button>`, 12000);
     t.querySelector("#tCont").onclick = () => { t.classList.add("hide"); if (WHERE.v !== "learn") go("learn"); openVideo(lv.id); };
-  } else if (WHERE.v !== "home" || v !== "home") toast(`Welcome back, ${first}. You are back where you stopped.`, 4000);
+  }
+}
+renderWho();
+(function start() {
+  const h = location.hash.slice(1), a = authNow();
+  const keep = Object.assign({}, WHERE);
+  go(["home", "learn", "mock"].includes(h) ? h : "home", false);
+  if (!a) { Object.assign(WHERE, keep); LS.set("where", WHERE); openAuth("login"); return; } // every new visit starts with log in
+  fetchState(a).then(got => {
+    if (got && got.status === "ok") { mergeIn(got.data); if (WHERE.v === "home") renderHome(); if (WHERE.v === "learn" && !cur) renderLearn(); if (WHERE.v === "mock") renderMock(); markDirty(); }
+    else if (got && (got.status === "badpw" || got.status === "taken" || got.status === "setpw")) { SS.set("auth", null); renderWho(); openAuth("login"); }
+  }).catch(() => {});
+  if (!["home", "learn", "mock"].includes(h)) resumeWhere(true);
 })();
 })();
