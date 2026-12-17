@@ -389,13 +389,13 @@ $("makeReport").onclick = () => needDetails(async () => {
   const chat = cleanChatLink($("chatLink").value);
   if (!chat) {
     $("repMsg").className = "status warn";
-    $("repMsg").textContent = $("chatLink").value.trim() ? "That chat link does not look right. In Claude, click Share, then Copy link. It starts with https://claude.ai/share/" : "Please paste your Claude chat link for this mock first (in Claude: Share, then Copy link).";
+    $("repMsg").textContent = $("chatLink").value.trim() ? "That chat link does not look right. In Claude: Share, change to "Anyone with the link", Save, then Copy link. It starts with https://claude.ai/share/" : "Please paste your Claude chat link for this mock first (in Claude: Share, change to "Anyone with the link", Save, then Copy link).";
     $("chatLink").focus(); return;
   }
   const other = [1, 2, 3].find(m => m !== r.mock && res[m] && res[m].chat === chat);
   if (other) {
     $("repMsg").className = "status warn";
-    $("repMsg").textContent = `This is the same chat link you gave for Mock ${other}. Each mock is a new Claude chat, so it has its own link. In this mock's chat, click Share, then Copy link.`;
+    $("repMsg").textContent = `This is the same chat link you gave for Mock ${other}. Each mock is a new Claude chat, so it has its own link. In this mock's chat, click Share, choose "Anyone with the link", Save, then Copy link.`;
     return;
   }
   const att = (LS.get("codes", {})[r.mock] || []).find(x => x.code === r.code);

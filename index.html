@@ -137,7 +137,7 @@
             <li>Say <b>"Ready"</b>. Claude asks Question 1.</li>
             <li>Answer every question by speaking. Claude gives no tips during the interview. Your feedback comes in the report.</li>
             <li>When Claude says the interview has ended, it writes your result in a box. Do not change anything in it.</li>
-            <li>In Claude, click <b>Share</b>, then <b>Copy link</b>. You will paste this chat link in Step 4, so your trainer can read your interview.</li>
+            <li>Share the chat so your trainer can read it: in Claude, click <b>Share</b> (top right), change <b>Only people invited</b> to <b>Anyone with the link</b>, click <b>Save</b>, then <b>Copy link</b>. You will paste this link in Step 4.</li>
           </ol>
           <div class="row" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:16px">
             <button class="btn acc" id="copyPrompt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy interview prompt</button>
@@ -152,7 +152,7 @@
           <textarea id="resultPaste" placeholder='{"lab": "IL1", "mock": 1, ...}' style="min-height:130px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px"></textarea>
           <label for="chatLink" style="display:block;margin-top:14px;font-weight:600">Your Claude chat link for this mock</label>
           <input id="chatLink" type="url" autocomplete="off" spellcheck="false" placeholder="https://claude.ai/share/..." style="width:100%">
-          <p class="soft" style="margin:6px 0 0;font-size:14px">In Claude, click <b>Share</b> (top right of the chat), then <b>Copy link</b>, and paste it here. Your report and this link are sent to your trainer automatically.</p>
+          <p class="soft" style="margin:6px 0 0;font-size:14px">In Claude: <b>Share</b> (top right) → change <b>Only people invited</b> to <b>Anyone with the link</b> → <b>Save</b> → <b>Copy link</b>, and paste it here. If you skip "Anyone with the link", your trainer cannot open it and the mock may not be counted. Your report and this link are sent to your trainer automatically.</p>
           <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px">
             <button class="btn acc" id="makeReport">Make my report</button>
             <button class="btn hide" id="sendReport">Send to trainer again</button>
@@ -206,6 +206,6 @@
 <script src="config.js?v=3"></script>
 <script src="prompts.js?v=4"></script>
 <script src="report.js?v=5"></script>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>
