@@ -117,6 +117,39 @@ async function pwCode(roll, pw) {
   return [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, "0")).join("");
 }
 let authMode = "login"; // login | signup | setpw | account
+/* class list: Section -> Name -> roll number filled in (list lives in the trainer's Sheet, tab "Roster") */
+let ROSTER = null, rosterBusy = null, rosterFailed = false;
+function loadRoster() {
+  if (rosterBusy) return rosterBusy;
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
+  rosterFailed = false;
+  rosterBusy = fetch(C.trackUrl + "?roster=1", { signal: ctl.signal }).then(r => r.json()).then(j => {
+    if (j && j.sections && Object.keys(j.sections).length) ROSTER = j.sections;
+  }).catch(() => {}).finally(() => { clearTimeout(t); rosterBusy = null; if (!ROSTER) rosterFailed = true; });
+  return rosterBusy;
+}
+const pickOn = () => !rosterFailed && (authMode === "login" || authMode === "signup");
+function showPicker() {
+  const on = pickOn();
+  $("stPick").classList.toggle("hide", !on); $("stName").classList.toggle("hide", on);
+  $("nameLbl").setAttribute("for", on ? "stPick" : "stName");
+  $("stRoll").readOnly = on; $("rollAuto").classList.toggle("hide", !on);
+  if (on) fillPick();
+}
+function fillPick() {
+  const sel = $("stPick"), sec = $("stSec").value, keep = $("stRoll").value;
+  sel.innerHTML = "";
+  const opt = (v, t, dis) => { const o = document.createElement("option"); o.value = v; o.textContent = t; o.disabled = !!dis; sel.appendChild(o); return o; };
+  if (!ROSTER) { opt("", rosterBusy ? "Loading your class list..." : "Choose your section first"); sel.disabled = true; return; }
+  if (!sec) { opt("", "Choose your section first"); sel.disabled = true; return; }
+  const list = (ROSTER[sec] || []).slice().sort((a, b) => a.n.localeCompare(b.n));
+  opt("", list.length ? "Choose your name" : "No names found for this section");
+  list.forEach(x => opt(x.r, authMode === "signup" && x.t ? x.n + " (already signed up)" : x.n, authMode === "signup" && x.t && x.r !== keep));
+  sel.disabled = !list.length;
+  const hit = list.find(x => x.r === keep);
+  sel.value = hit ? keep : "";
+  if (!hit) { $("stName").value = ""; $("stRoll").value = ""; }
+}
 function setMode(m) {
   authMode = m;
   const show = (id, on) => $(id).classList.toggle("hide", !on);
@@ -124,26 +157,38 @@ function setMode(m) {
   show("authTabs", m === "login" || m === "signup");
   $("tabLogin").setAttribute("aria-pressed", m === "login"); $("tabSignup").setAttribute("aria-pressed", m === "signup");
   $("dmTitle").textContent = { login: "Log in", signup: "Create your account", setpw: "Set a new password", account: "Your details" }[m];
-  $("dmIntro").textContent = { login: "Enter your full name, roll number and password.", signup: "Do this only once. Your trainer uses these details to see your progress, and they are printed on your reports.", setpw: "Your trainer has reset your password. Create a new one.", account: "Your trainer uses these to see your progress. They are printed on your reports." }[m];
+  $("dmIntro").textContent = { login: ROSTER ? "Choose your section and name, then enter your password." : "Enter your section, full name, roll number and password.", signup: "Do this only once. Your trainer uses these details to see your progress, and they are printed on your reports.", setpw: "Your trainer has reset your password. Create a new one.", account: "Your trainer uses these to see your progress. They are printed on your reports." }[m];
   show("fSpec", m === "signup" || acct); show("fPw", !acct); show("fPw2", m === "signup" || m === "setpw"); show("fTick", m === "signup" || m === "setpw");
   $("pwHint").classList.toggle("hide", m === "login");
-  ["stName", "stRoll", "stSpec"].forEach(id => $(id).disabled = acct || m === "setpw");
+  ["stSec", "stPick", "stName", "stRoll", "stSpec"].forEach(id => $(id).disabled = acct || m === "setpw");
+  showPicker();
   show("dmLocked", acct); show("dmCancel", acct); show("dmLogout", acct); show("dmSave", !acct);
   $("dmSave").textContent = { login: "Log in", signup: "Save and lock", setpw: "Save new password", account: "" }[m];
   $("dmErr").textContent = ""; $("stPw").value = ""; $("stPw2").value = ""; $("stTick").checked = false;
 }
 function openAuth(mode) {
   const st = LS.get("student", null);
-  if (mode === "account") { $("stName").value = st.name; $("stRoll").value = st.roll; $("stSpec").value = st.spec; }
-  else { $("stName").value = ""; $("stRoll").value = ""; $("stSpec").value = ""; }
+  if (mode === "account") { $("stName").value = st.name; $("stRoll").value = st.roll; $("stSpec").value = st.spec; $("stSec").value = st.sec || ""; }
+  else { $("stName").value = ""; $("stRoll").value = ""; $("stSpec").value = ""; $("stSec").value = ""; }
   setMode(mode);
   $("detailsModal").classList.remove("hide");
-  if (mode !== "account") setTimeout(() => $("stName").focus(), 50);
+  if (mode !== "account") {
+    setTimeout(() => $("stSec").focus(), 50);
+    loadRoster().then(() => { if (authMode === "login" || authMode === "signup") showPicker(); });
+    fillPick();
+  }
 }
 function needDetails(then) { if (authNow()) then(); else openAuth("login"); }
 $("whoBtn").onclick = () => openAuth(authNow() ? "account" : "login");
-$("tabLogin").onclick = () => { const n = $("stName").value, r = $("stRoll").value; setMode("login"); $("stName").value = n; $("stRoll").value = r; };
-$("tabSignup").onclick = () => { const n = $("stName").value, r = $("stRoll").value; setMode("signup"); $("stName").value = n; $("stRoll").value = r; };
+function switchTab(m) { const n = $("stName").value, r = $("stRoll").value; setMode(m); if (!pickOn()) { $("stName").value = n; $("stRoll").value = r; } }
+$("tabLogin").onclick = () => switchTab("login");
+$("tabSignup").onclick = () => switchTab("signup");
+$("stSec").addEventListener("change", () => { $("stName").value = ""; $("stRoll").value = ""; if (pickOn()) fillPick(); $("dmErr").textContent = ""; });
+$("stPick").addEventListener("change", () => {
+  const x = ((ROSTER || {})[$("stSec").value] || []).find(y => y.r === $("stPick").value);
+  $("stName").value = x ? x.n : ""; $("stRoll").value = x ? x.r : ""; $("dmErr").textContent = "";
+  if (x) setTimeout(() => $(authMode === "signup" ? "stSpec" : "stPw").focus(), 30);
+});
 $("dmCancel").onclick = () => $("detailsModal").classList.add("hide");
 $("dmLogout").onclick = () => { flush(); SS.set("auth", null); $("detailsModal").classList.add("hide"); renderWho(); openAuth("login"); };
 $("pwEye").onclick = () => { const t = $("stPw").type === "password"; $("stPw").type = $("stPw2").type = t ? "text" : "password"; $("pwEye").textContent = t ? "Hide" : "Show"; };
@@ -162,14 +207,16 @@ function becomeStudent(st, pw, data) {
     ["resume", "jd", "resultPaste"].forEach(id => { if ($(id)) $(id).value = ""; });
     renderMock.init = false; segOn = "before";
   }
-  LS.set("student", { name: st.name, roll: st.roll, spec: st.spec, locked: true });
-  SS.set("auth", { roll: st.roll, name: st.name, spec: st.spec, pw });
+  LS.set("student", { name: st.name, roll: st.roll, spec: st.spec, sec: st.sec || "", locked: true });
+  SS.set("auth", { roll: st.roll, name: st.name, spec: st.spec, sec: st.sec || "", pw });
   return mergeIn(data);
 }
 async function verify(a) { try { return await fetchState(a); } catch (e) { return { status: "offline" }; } }
 $("dmSave").onclick = async () => {
   const name = $("stName").value.trim().replace(/\s+/g, " "), roll = $("stRoll").value.trim().toUpperCase().replace(/\s+/g, ""), spec = $("stSpec").value;
-  const pw = $("stPw").value, err = t => { $("dmErr").textContent = t; };
+  const pw = $("stPw").value, err = t => { $("dmErr").textContent = t; }, sec = $("stSec").value;
+  if (!sec) return err("Please choose your section.");
+  if (pickOn() && !$("stPick").value) return err("Please choose your name from the list.");
   if (name.length < 3) return err("Please enter your full name.");
   if (roll.length < 3) return err("Please enter your roll number.");
   if (authMode === "signup" && !spec) return err("Please choose your specialisation.");
@@ -185,6 +232,7 @@ $("dmSave").onclick = async () => {
   const code = await pwCode(roll, pw);
   let got = await verify({ roll, name, pw: code });
   if (got.status === "offline" || got.error) { done(); return err("Could not reach the server. Check your internet and try again."); }
+  if (got.status === "notlisted") { done(); return err("This name and roll number are not on your trainer's class list for your section. Please tell your trainer."); }
   if (authMode === "login") {
     if (got.status === "new") { done(); return err("No account found for this roll number. If this is your first time, click \"First time? Sign up\"."); }
     if (got.status === "setpw") { done(); setMode("setpw"); $("stName").value = name; $("stRoll").value = roll; return; }
@@ -199,7 +247,7 @@ $("dmSave").onclick = async () => {
     if (got.status !== "ok") { done(); return err("Your account could not be saved. Please try again in a minute."); }
   }
   done();
-  const n = becomeStudent({ roll, name: got.name || name, spec: got.spec || spec }, code, got.data);
+  const n = becomeStudent({ roll, name: got.name || name, spec: got.spec || spec, sec: got.sec || sec }, code, got.data);
   $("detailsModal").classList.add("hide"); renderWho();
   const first = esc((got.name || name).split(" ")[0]);
   if (authMode === "login" && (n.videos || n.mocks)) toast(`Welcome back, ${first}. Your progress is loaded: ${n.videos} video${n.videos === 1 ? "" : "s"} watched, ${n.mocks} mock${n.mocks === 1 ? "" : "s"} finished.`, 7000);

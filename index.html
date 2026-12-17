@@ -184,9 +184,10 @@
   <div class="modalBox formBox">
     <div class="authTabs" id="authTabs"><button id="tabLogin" aria-pressed="true">Log in</button><button id="tabSignup" aria-pressed="false">First time? Sign up</button></div>
     <h2 id="dmTitle">Log in</h2>
-    <p class="soft" id="dmIntro" style="margin:0">Enter your full name, roll number and password.</p>
-    <div id="fName"><label for="stName">Full name (as in college records)</label><input id="stName" autocomplete="off"></div>
-    <div id="fRoll"><label for="stRoll">Roll number</label><input id="stRoll" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase" placeholder="e.g. 20252MBA0123"></div>
+    <p class="soft" id="dmIntro" style="margin:0">Choose your section and name, then enter your password.</p>
+    <div id="fSec"><label for="stSec">Section</label><select id="stSec"><option value="">Choose your section</option><option>3MBA01</option><option>3MBA02</option></select></div>
+    <div id="fName"><label for="stName" id="nameLbl">Full name (as in college records)</label><select id="stPick" class="hide" disabled><option value="">Choose your section first</option></select><input id="stName" autocomplete="off"></div>
+    <div id="fRoll"><label for="stRoll">Roll number <span class="soft hide" id="rollAuto" style="font-weight:400">(filled in for you)</span></label><input id="stRoll" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase" placeholder="e.g. 20252MBA0123"></div>
     <div id="fSpec"><label for="stSpec">Specialisation</label>
     <select id="stSpec"><option value="">Choose</option><option>Finance</option><option>Business Analytics</option><option>Finance and Business Analytics</option></select></div>
     <div id="fPw"><label for="stPw">Password <span class="soft" id="pwHint" style="font-weight:400">(at least 6 characters)</span></label><div class="pwRow"><input id="stPw" type="password" autocomplete="off"><button type="button" class="eye" id="pwEye" aria-label="Show password">Show</button></div></div>
@@ -216,6 +217,6 @@
 <script src="config.js?v=3"></script>
 <script src="prompts.js?v=6"></script>
 <script src="report.js?v=7"></script>
-<script src="app.js?v=19"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>
