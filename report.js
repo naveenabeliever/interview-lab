@@ -186,7 +186,7 @@ function header(r, st, page, pages, sub) {
   <div class="rwho"><div style="flex:1.5">Student<b>${esc(st.name || r.student)}</b></div><div style="flex:1.2">Roll number<b>${esc(st.roll || "-")}</b></div><div>Specialisation<b>${esc(st.spec || "-")}</b></div><div style="flex:2">Role applied for<b>${esc(r.role || "-")}${r.company && r.company !== "Not stated" ? " · " + esc(r.company) : ""}</b></div><div style="flex:.9">Date<b>${esc(st.date)}</b></div><div style="flex:1">Mock code<b>${esc(r.code || "-")}</b></div></div>`;
 }
 function footer(page, pages, r) {
-  return `<div class="ft"><span>Interview Lab · L&amp;D, Naveen Selvaraj · Questions asked: ${esc(r.questions_asked)}${r.jd_changed ? " · New job description" : ""}</span><span>AI scores are practice guidance · ${page}/${pages}</span></div>`;
+  return `<div class="ft"><span>Interview Lab · L&amp;D, Naveen Selvaraj · Questions asked: ${esc(r.questions_asked)}${r.jd_changed ? " · New job description" : ""} · Integrity flags: ${esc(r.flags || 0)}</span><span>AI scores are practice guidance · ${page}/${pages}</span></div>`;
 }
 function scoreBars(r) {
   return AREAS.map(([k, l]) => { const s = r.scores[k][0]; return `<div class="sbar"><span class="l">${esc(l)}</span><span class="tr"><i style="width:${s * 20}%;background:${shade(s)}"></i></span><span class="v">${s}/5</span></div>`; }).join("");
