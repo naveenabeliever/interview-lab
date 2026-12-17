@@ -209,3 +209,7 @@ kbd{font:600 13px "Inter";background:#fff;border:1px solid #cfd6e6;border-bottom
 .eye{border:1px solid var(--line);background:#fff;border-radius:10px;padding:0 12px;font:inherit;font-size:13.5px;cursor:pointer;color:#3a4560}
 .tick{display:flex;gap:10px;align-items:flex-start;font-weight:500;font-size:14px;line-height:1.45;margin-top:12px}
 .tick input{width:auto;margin-top:3px}
+.tick{background:#f5f7fc;border:1.5px solid #c9d4ee;border-radius:12px;padding:12px 14px;cursor:pointer;align-items:center}
+.tick:hover{border-color:#1f3f8f}
+.tick input[type=checkbox]{width:24px;height:24px;min-width:24px;margin:0;accent-color:#14295e;cursor:pointer}
+.tick:has(input:checked){background:#eaf6ef;border-color:#3a9a6a}
