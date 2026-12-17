@@ -2,7 +2,7 @@
 window.CONFIG = {
   // Google Apps Script web app URL that records video watching and finished mocks (see tracker.gs).
   // Leave empty to switch tracking off.
-  trackUrl: "",
+  trackUrl: "https://script.google.com/macros/s/AKfycbz4Tuwj_O-ta9L4RQUmqPjwR0Dl-Lv8WumbFcl09GOt4UOVEOIoV8Pgb4jXy4UOZRdp/exec",
 
   // A video counts as watched once this share of it has been played.
   watchedAt: 0.85,
