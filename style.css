@@ -194,3 +194,4 @@ kbd{font:600 13px "Inter";background:#fff;border:1px solid #cfd6e6;border-bottom
   .who{margin-left:auto}
 }
 @media (max-width:560px){.vgrid,.g4{grid-template-columns:1fr}.who span.nm{display:none}}
+.mstep{scroll-margin-top:84px}

@@ -45,7 +45,12 @@ function go(v, push = true) {
 }
 document.querySelectorAll(".nav button").forEach(b => b.onclick = () => go(b.dataset.v));
 document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", e => { e.preventDefault(); go(b.dataset.go); }));
-window.addEventListener("popstate", () => go(location.hash.slice(1), false));
+window.addEventListener("popstate", () => { const h = location.hash.slice(1); if (/^ms\d$/.test(h)) return; go(h, false); });
+document.querySelectorAll(".stepper a").forEach(a => a.addEventListener("click", e => {
+  e.preventDefault();
+  const el = document.querySelector(a.getAttribute("href"));
+  if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+}));
 
 /* ---------- student details ---------- */
 const AVATAR = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#eaf0ff"/><path d="M8 37c1.5-7 6.5-10 12-10s10.5 3 12 10" fill="#1f3f8f"/><path d="M15.5 27.5 20 33l4.5-5.5" fill="#fff"/><circle cx="20" cy="17.5" r="6.5" fill="#f2c9a0"/><path d="M13.5 16.5c0-4.5 3-7 6.5-7s6.5 2.5 6.5 7c-1.2-2-3.4-3.2-6.5-3.2s-5.3 1.2-6.5 3.2z" fill="#2b2b3a"/><path d="M9 9.5 20 5l11 4.5-11 4.5z" fill="#14295e"/><path d="M28 10.5v5" stroke="#e3b04b" stroke-width="1.6" stroke-linecap="round"/><circle cx="28" cy="16" r="1.3" fill="#e3b04b"/></svg>';
@@ -186,11 +191,15 @@ function renderMock() {
   $("uploadHint").classList.toggle("hide", !miss.length);
   if (mock > 1) $("earlierBox").innerHTML = (have.length ? `<b>&#10003; Found on this laptop:</b> ${have.map(m => `Mock ${m} result (${res[m].total}/40)`).join(", ")}. It goes into your prompt automatically.` : "") +
     (miss.length ? `${have.length ? "<br>" : ""}<b>Not found on this laptop: ${miss.map(m => `Mock ${m}`).join(" and ")}.</b> When you paste the prompt into Claude, also attach your ${miss.map(m => `Mock ${m}`).join(" and ")} report PDF${miss.length > 1 ? "s" : ""}. Claude reads your earlier results from them.` : "");
+  const pastes = LS.get("pastes", {});
+  $("resultPaste").value = pastes[mock] || "";
+  $("resultPaste").placeholder = `Paste your Mock ${mock} result from Claude here: the whole block that starts with {"lab": "IL1", "mock": ${mock}, ...`;
   const t = LS.get("timer", {})[mock];
   showTime(t ? t.secs : 0);
   $("tStart").disabled = !!(tRun); $("tStop").disabled = !tRun;
   $("sl4").classList.toggle("done", !!res[mock]);
 }
+$("resultPaste").addEventListener("input", () => { const p = LS.get("pastes", {}); p[mock] = $("resultPaste").value; LS.set("pastes", p); });
 ["resume", "jd"].forEach(id => $(id).addEventListener("input", () => { const i = LS.get("inputs", {}); i[id] = $(id).value; LS.set("inputs", i); }));
 
 $("copyPrompt").onclick = () => needDetails(async () => {
@@ -234,7 +243,11 @@ $("makeReport").onclick = () => needDetails(async () => {
   let r;
   try { r = window.parseResult($("resultPaste").value); }
   catch (e) { $("repMsg").className = "status warn"; $("repMsg").textContent = e.message; return; }
-  if (r.mock !== mock) { mock = r.mock; renderMock(); }
+  if (r.mock !== mock) {
+    $("repMsg").className = "status warn";
+    $("repMsg").textContent = `This is your Mock ${r.mock} result, but Mock ${mock} is selected at the top. Select Mock ${r.mock} first, or paste your Mock ${mock} result.`;
+    return;
+  }
   const st = LS.get("student", {}), res = LS.get("results", {}), t = LS.get("timer", {})[r.mock];
   const info = { name: st.name, roll: st.roll, spec: st.spec, date: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }), time: t ? `${Math.round(t.secs / 60)} min` : "" };
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
