@@ -169,10 +169,11 @@ document.addEventListener("keydown", e => {
 /* ---------- mock room ---------- */
 let mock = 1;
 const MOCKINFO = {
-  1: ["Foundation", "Up to 20 questions. A friendly HR-style round on your resume, motivation and the basics."],
-  2: ["Depth", "Up to 20 questions. Deeper resume questions, a short case, and questions on your Mock 1 weak spots."],
-  3: ["Final panel", "22 to 25 questions. A real panel with mild pressure. Your final 4-page report compares all three mocks."]
+  1: ["Foundation", "Up to 20 questions, about 25 to 35 minutes. A friendly HR-style round on your resume, motivation and the basics."],
+  2: ["Depth", "Up to 20 questions, about 25 to 35 minutes. Deeper resume questions, a short case, and questions on your Mock 1 weak spots."],
+  3: ["Final panel", "22 to 25 questions, about 35 to 45 minutes. A real panel with mild pressure. Your final 4-page report compares all three mocks."]
 };
+const MOCKTIME = { 1: "25 to 35", 2: "25 to 35", 3: "35 to 45" };
 function renderMock() {
   const res = LS.get("results", {});
   if (!renderMock.init) { const n = [1, 2, 3].find(m => !res[m]) || 3; mock = n; renderMock.init = true; }
@@ -194,7 +195,10 @@ function renderMock() {
   const pastes = LS.get("pastes", {});
   $("resultPaste").value = pastes[mock] || "";
   $("resultPaste").placeholder = `Paste your Mock ${mock} result from Claude here: the whole block that starts with {"lab": "IL1", "mock": ${mock}, ...`;
+  const span = MOCKTIME[mock];
+  $("sitTime").textContent = `${span} minutes, in one sitting.`;
   const t = LS.get("timer", {})[mock];
+  if (!tRun) $("tNote").textContent = t ? `Saved: ${fmt(t.secs)} minutes. This time is printed on your report.` : `Start when you say "Ready". Expect about ${span} minutes for Mock ${mock}.`;
   showTime(t ? t.secs : 0);
   $("tStart").disabled = !!(tRun); $("tStop").disabled = !tRun;
   $("sl4").classList.toggle("done", !!res[mock]);

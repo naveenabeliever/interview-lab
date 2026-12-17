@@ -94,7 +94,7 @@
   <div class="pageHead"><div class="container" style="padding-bottom:64px">
     <span class="eyebrow">Mock Room</span>
     <h1>Three mock interviews with Claude</h1>
-    <p>One mock every second day works well. Each mock takes about 40 minutes: 20 to 30 minutes of questions, then your report.</p>
+    <p>One mock every second day works well. Mocks 1 and 2 take about 25 to 35 minutes of questions. Mock 3 has more questions and takes about 35 to 45 minutes. Allow a few extra minutes for your report.</p>
   </div></div>
   <div class="container">
     <div class="mockPick" id="mockPick"></div>
@@ -114,7 +114,7 @@
             <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 13l4 4L19 7"/></svg><span><b>A quiet room.</b> Fan off, door closed, phone on silent. Your voice should be loud and clear.</span></li>
             <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 13l4 4L19 7"/></svg><span><b>Test the mic.</b> In Claude, click the <b>microphone</b> in the message box and say "Good morning, I am ready." Allow the microphone if Chrome asks.</span></li>
             <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 13l4 4L19 7"/></svg><span><b>No mic button?</b> Click in the message box and press <kbd>Windows</kbd> + <kbd>H</kbd> on Windows, or press <kbd>fn</kbd> twice on a Mac, then speak.</span></li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 13l4 4L19 7"/></svg><span><b>40 minutes, in one sitting.</b> Do not stop halfway, and do not look up answers. Treat it like the real day.</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 13l4 4L19 7"/></svg><span><b id="sitTime">25 to 35 minutes, in one sitting.</b> Do not stop halfway, and do not look up answers. Treat it like the real day.</span></li>
             <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 13l4 4L19 7"/></svg><span><b>Speak, never type.</b> Speak each answer, check the words quickly, then send. Do not fix grammar before sending. Mistakes are how you learn here.</span></li>
           </ul>
         </div>
@@ -148,7 +148,7 @@
             <span class="t" id="tDisp">00:00</span>
             <button class="btn acc sm" id="tStart">Start timer</button>
             <button class="btn ghost sm" id="tStop" disabled>Stop timer</button>
-            <span style="font-size:14px;color:#cdd6f2" id="tNote">Start when you say "Ready". Aim for 20 to 30 minutes.</span>
+            <span style="font-size:14px;color:#cdd6f2" id="tNote">Start when you say "Ready". Expect about 25 to 35 minutes.</span>
           </div>
         </div>
 
@@ -202,6 +202,6 @@
 <script src="config.js?v=3"></script>
 <script src="prompts.js?v=2"></script>
 <script src="report.js?v=2"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
