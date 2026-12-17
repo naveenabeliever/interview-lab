@@ -337,9 +337,7 @@ function renderMock() {
   $("uploadHint").classList.toggle("hide", !miss.length);
   if (mock > 1) $("earlierBox").innerHTML = (have.length ? `<b>&#10003; Found on this laptop:</b> ${have.map(m => `Mock ${m} result (${res[m].total}/40)`).join(", ")}. It goes into your prompt automatically.` : "") +
     (miss.length ? `${have.length ? "<br>" : ""}<b>Not found on this laptop: ${miss.map(m => `Mock ${m}`).join(" and ")}.</b> When you paste the prompt into Claude, also attach your ${miss.map(m => `Mock ${m}`).join(" and ")} report PDF${miss.length > 1 ? "s" : ""}. Claude reads your earlier results from them.` : "");
-  const pastes = LS.get("pastes", {});
-  $("resultPaste").value = pastes[mock] || "";
-  $("chatLink").value = LS.get("links", {})[mock] || "";
+  fillMockFields();
   $("sendReport").classList.add("hide"); $("sendMsg").textContent = "";
   $("resultPaste").placeholder = `Paste your Mock ${mock} result from Claude here: the whole block that starts with {"lab": "IL1", "mock": ${mock}, ...`;
   $("sl4").classList.toggle("done", !!res[mock]);
@@ -375,6 +373,18 @@ $("copyPrompt").onclick = () => needDetails(async () => {
 
 /* report */
 let curResult = null;
+// Each mock keeps its own result box and chat link. Anything that belongs to another mock is cleared.
+function fillMockFields() {
+  const pastes = LS.get("pastes", {}), links = LS.get("links", {}), res = LS.get("results", {});
+  const pm = String(pastes[mock] || "").match(/"mock"\s*:\s*(\d)/);
+  if (pm && Number(pm[1]) !== mock) { delete pastes[mock]; LS.set("pastes", pastes); }
+  const mine = res[mock] && res[mock].chat === links[mock];
+  const usedElsewhere = !mine && [1, 2, 3].some(m => m !== mock && res[m] && res[m].chat && res[m].chat === links[mock]);
+  if (links[mock] && usedElsewhere) { delete links[mock]; LS.set("links", links); }
+  $("resultPaste").value = pastes[mock] || "";
+  $("chatLink").value = links[mock] || "";
+}
+window.addEventListener("pageshow", () => { if (typeof mock !== "undefined") setTimeout(fillMockFields, 0); });
 function resetReport() { curResult = null; $("dlReport").classList.add("hide"); $("previewWrap").classList.add("hide"); $("repMsg").textContent = ""; }
 $("makeReport").onclick = () => needDetails(async () => {
   let r;
