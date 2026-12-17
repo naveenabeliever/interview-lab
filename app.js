@@ -313,6 +313,7 @@ document.addEventListener("keydown", e => {
 
 /* ---------- mock room ---------- */
 let mock = 1;
+const LIMIT_MIN = 120;
 const MOCKINFO = {
   1: ["Foundation", "Up to 20 questions. A friendly HR-style round on your resume, motivation and the basics."],
   2: ["Depth", "Up to 20 questions. Deeper resume questions, a short case, and questions on your Mock 1 weak spots."],
@@ -389,6 +390,13 @@ $("makeReport").onclick = () => needDetails(async () => {
     return;
   }
   const mins = Math.max(0, Math.round((Date.now() - new Date(att.at).getTime()) / 60000));
+  const madeBefore = !!(res[r.mock] && res[r.mock].reported === r.code);
+  if (mins > LIMIT_MIN && !madeBefore) { // one sitting: a result pasted more than 2 hours after copying the prompt is not accepted
+    $("repMsg").className = "status warn";
+    $("repMsg").textContent = `This result came ${mins >= 180 ? Math.floor(mins / 60) + " hours" : mins + " minutes"} after you copied the Mock ${r.mock} prompt. Each mock must be done in one sitting and pasted here within 2 hours. Please copy a fresh prompt from Step 3 and do Mock ${r.mock} again from the start, in a new Claude chat.`;
+    track("late", "mock" + r.mock, mins, { code: r.code });
+    return;
+  }
   const info = { name: st.name, roll: st.roll, spec: st.spec, date: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) };
   await window.reportFontsReady();
   const stage = $("reportStage");
