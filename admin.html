@@ -38,7 +38,7 @@
   <div id="out" class="hide">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
       <div><h1 style="margin:0">Class progress</h1><p class="soft" id="asof" style="margin:4px 0 0"></p></div>
-      <div style="display:flex;gap:10px"><input id="q" placeholder="Search name or roll" style="width:240px"><button class="btn ghost" id="refresh">Refresh</button><button class="btn" id="csv">Download CSV</button></div>
+      <div style="display:flex;gap:10px"><input id="q" placeholder="Search name or roll" style="width:240px"><button class="btn ghost" id="refresh">Refresh</button><button class="btn" id="csv">Download Excel</button></div>
     </div>
     <div class="grid g4" style="margin-top:20px" id="kpis"></div>
     <div class="grid g2" style="margin-top:20px">
@@ -50,6 +50,8 @@
   </div>
 </div>
 <script src="config.js?v=3"></script>
+<script src="lib/fflate.min.js"></script>
+<script src="lib/xlsx-lite.js?v=1"></script>
 <script>
 (function(){
 const $=id=>document.getElementById(id);
@@ -89,7 +91,7 @@ function draw(){
 }
 $("load").onclick=load; $("refresh").onclick=load; $("q").oninput=()=>D&&draw();
 $("key").addEventListener("keydown",e=>{if(e.key==="Enter")load();});
-$("csv").onclick=()=>{const rows=[D.head].concat(D.rows);const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="interview-lab-progress.csv";a.click();};
+$("csv").onclick=()=>{const h=D.head,rows=D.rows.filter(r=>r[0]);const blob=makeXlsx(h,rows,{sheet:"Progress",dateCols:[h.indexOf("First seen"),h.indexOf("Last seen")]});const d=new Date();const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="Interview_Lab_progress_"+d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+".xlsx";a.click();};
 if($("key").value&&CONFIG.trackUrl)load();
 })();
 </script>
