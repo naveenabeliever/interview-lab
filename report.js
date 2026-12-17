@@ -420,7 +420,7 @@ window.renderReport = function (r, st, local, target) {
   return target.querySelectorAll(".rp").length;
 };
 
-window.downloadReport = async function (stage, r, st) {
+window.buildReportPdf = async function (stage, r, st) {
   const { jsPDF } = window.jspdf;
   const pdf = new jsPDF({ unit: "mm", format: "a4", compress: true });
   const pages = stage.querySelectorAll(".rp");
@@ -435,8 +435,15 @@ window.downloadReport = async function (stage, r, st) {
   const lines = pdf.splitTextToSize(data, 200);
   pdf.text(lines, 5, 5, { renderingMode: "invisible" });
   pdf.setProperties({ title: `Interview Lab ${r.mock === 3 ? "Final" : "Mock " + r.mock} report - ${st.name || ""}`, subject: "Interview Lab report", author: st.name || "", keywords: "interview-lab" });
+  return pdf;
+};
+window.reportFileName = function (r, st) {
   const safe = s => String(s || "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
-  pdf.save(`Interview_Lab_Mock${r.mock}_${safe(st.roll) || "roll"}_${safe(st.name) || "student"}.pdf`);
+  return `Interview_Lab_Mock${r.mock}_${safe(st.roll) || "roll"}_${safe(st.name) || "student"}.pdf`;
+};
+window.downloadReport = async function (stage, r, st, pdf) {
+  pdf = pdf || await window.buildReportPdf(stage, r, st);
+  pdf.save(window.reportFileName(r, st));
 };
 
 window.REPORT_AREAS = AREAS;

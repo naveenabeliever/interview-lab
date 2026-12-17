@@ -137,7 +137,7 @@
             <li>Say <b>"Ready"</b>. Claude asks Question 1.</li>
             <li>Answer every question by speaking. Claude gives no tips during the interview. Your feedback comes in the report.</li>
             <li>When Claude says the interview has ended, it writes your result in a box. Do not change anything in it.</li>
-            <li>In Claude, click <b>Share</b> and copy the chat link. Your trainer may ask for it.</li>
+            <li>In Claude, click <b>Share</b>, then <b>Copy link</b>. You will paste this chat link in Step 4, so your trainer can read your interview.</li>
           </ol>
           <div class="row" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:16px">
             <button class="btn acc" id="copyPrompt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy interview prompt</button>
@@ -150,10 +150,15 @@
           <h3><span class="tag">Step 4</span>Make your report</h3>
           <p>In Claude, click <b>Copy</b> on the box at the end (it starts with <code>{"lab"</code>) and paste it here. If Claude shows it in a side panel instead, click Copy there. <b>Paste it within 2 hours of copying the prompt</b>; a later result is not accepted and the mock must be done again.</p>
           <textarea id="resultPaste" placeholder='{"lab": "IL1", "mock": 1, ...}' style="min-height:130px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px"></textarea>
+          <label for="chatLink" style="display:block;margin-top:14px;font-weight:600">Your Claude chat link for this mock</label>
+          <input id="chatLink" type="url" autocomplete="off" spellcheck="false" placeholder="https://claude.ai/share/..." style="width:100%">
+          <p class="soft" style="margin:6px 0 0;font-size:14px">In Claude, click <b>Share</b> (top right of the chat), then <b>Copy link</b>, and paste it here. Your report and this link are sent to your trainer automatically.</p>
           <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px">
             <button class="btn acc" id="makeReport">Make my report</button>
+            <button class="btn hide" id="sendReport">Send to trainer again</button>
             <button class="btn hide" id="dlReport"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Download PDF</button>
           </div>
+          <p class="status" id="sendMsg" aria-live="polite"></p>
           <p class="status" id="repMsg" aria-live="polite"></p>
           <div class="previewWrap hide" id="previewWrap"><div class="previewInner" id="previewInner"></div></div>
         </div>
@@ -200,7 +205,7 @@
 <script src="lib/jspdf.umd.min.js"></script>
 <script src="config.js?v=3"></script>
 <script src="prompts.js?v=4"></script>
-<script src="report.js?v=4"></script>
-<script src="app.js?v=14"></script>
+<script src="report.js?v=5"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>

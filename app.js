@@ -153,7 +153,7 @@ $("pwEye").onclick = () => { const t = $("stPw").type === "password"; $("stPw").
 })));
 $("stRoll").addEventListener("input", () => { const el = $("stRoll"), pos = el.selectionStart, v = el.value.toUpperCase().replace(/[^A-Z0-9\/-]/g, ""); if (v !== el.value) { const cut = el.value.slice(0, pos).toUpperCase().replace(/[^A-Z0-9\/-]/g, "").length; el.value = v; el.setSelectionRange(cut, cut); } });
 ["stName", "stRoll", "stPw", "stPw2"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") $("dmSave").click(); }));
-const PROGRESS_KEYS = ["watch", "pos", "results", "pastes", "inputs", "timer", "codes", "where", "queue", "dirty"];
+const PROGRESS_KEYS = ["watch", "pos", "results", "pastes", "inputs", "timer", "codes", "links", "where", "queue", "dirty"];
 function becomeStudent(st, pw, data) {
   const old = LS.get("student", null);
   if (!old || old.roll !== st.roll) { // someone else used this laptop before: start clean
@@ -339,9 +339,12 @@ function renderMock() {
     (miss.length ? `${have.length ? "<br>" : ""}<b>Not found on this laptop: ${miss.map(m => `Mock ${m}`).join(" and ")}.</b> When you paste the prompt into Claude, also attach your ${miss.map(m => `Mock ${m}`).join(" and ")} report PDF${miss.length > 1 ? "s" : ""}. Claude reads your earlier results from them.` : "");
   const pastes = LS.get("pastes", {});
   $("resultPaste").value = pastes[mock] || "";
+  $("chatLink").value = LS.get("links", {})[mock] || "";
+  $("sendReport").classList.add("hide"); $("sendMsg").textContent = "";
   $("resultPaste").placeholder = `Paste your Mock ${mock} result from Claude here: the whole block that starts with {"lab": "IL1", "mock": ${mock}, ...`;
   $("sl4").classList.toggle("done", !!res[mock]);
 }
+$("chatLink").addEventListener("input", () => { const l = LS.get("links", {}); l[mock] = $("chatLink").value.trim(); LS.set("links", l); });
 $("resultPaste").addEventListener("input", () => { const p = LS.get("pastes", {}); p[mock] = $("resultPaste").value; LS.set("pastes", p); });
 ["resume", "jd"].forEach(id => $(id).addEventListener("input", () => { const i = LS.get("inputs", {}); i[id] = $(id).value; LS.set("inputs", i); }));
 
@@ -383,6 +386,18 @@ $("makeReport").onclick = () => needDetails(async () => {
     return;
   }
   const st = LS.get("student", {}), res = LS.get("results", {});
+  const chat = cleanChatLink($("chatLink").value);
+  if (!chat) {
+    $("repMsg").className = "status warn";
+    $("repMsg").textContent = $("chatLink").value.trim() ? "That chat link does not look right. In Claude, click Share, then Copy link. It starts with https://claude.ai/share/" : "Please paste your Claude chat link for this mock first (in Claude: Share, then Copy link).";
+    $("chatLink").focus(); return;
+  }
+  const other = [1, 2, 3].find(m => m !== r.mock && res[m] && res[m].chat === chat);
+  if (other) {
+    $("repMsg").className = "status warn";
+    $("repMsg").textContent = `This is the same chat link you gave for Mock ${other}. Each mock is a new Claude chat, so it has its own link. In this mock's chat, click Share, then Copy link.`;
+    return;
+  }
   const att = (LS.get("codes", {})[r.mock] || []).find(x => x.code === r.code);
   if (!att) {
     $("repMsg").className = "status warn";
@@ -410,7 +425,7 @@ $("makeReport").onclick = () => needDetails(async () => {
   const fit = () => { const w = $("previewWrap").clientWidth - 44; const s = Math.min(1, w / 794); inner.style.transform = `scale(${s})`; inner.style.width = "794px"; inner.style.height = (inner.scrollHeight * s) + "px"; };
   inner.style.height = ""; fit(); window.onresize = fit;
   const already = !!(res[r.mock] && res[r.mock].reported === r.code); // count each attempt once, even if the report is made again
-  r.made_at = new Date().toISOString(); r.reported = r.code; res[r.mock] = r; LS.set("results", res); markDirty(true);
+  r.made_at = new Date().toISOString(); r.reported = r.code; r.chat = chat; res[r.mock] = r; LS.set("results", res); markDirty(true);
   curResult = { r, info };
   $("dlReport").classList.remove("hide");
   $("repMsg").className = "status ok";
@@ -420,11 +435,46 @@ $("makeReport").onclick = () => needDetails(async () => {
     track("mock", "mock" + r.mock, r.total, { mins, code: r.code, prompt_at: att.at, questions: r.questions_asked, typed: r.integrity.typed, ai: r.integrity.ai_like, help: r.integrity.help_requests, note: r.integrity.note, scores: Object.fromEntries(Object.entries(r.scores).map(([k, v]) => [k, v[0]])) });
   }
   renderHome(); renderMock();
+  sendReport();
 });
+function cleanChatLink(v) {
+  const m = String(v || "").trim().match(/^(?:https?:\/\/)?(?:www\.)?claude\.ai\/share\/([A-Za-z0-9-]{8,80})\/?(?:[?#].*)?$/);
+  return m ? "https://claude.ai/share/" + m[1] : "";
+}
+// Send the PDF + chat link to the trainer's tracker (saved in the trainer's Google Drive), then check it arrived.
+let sending = false;
+async function sendReport() {
+  if (!curResult || sending) return;
+  const a = authNow(), r = curResult.r;
+  if (!C.trackUrl || !a) return;
+  sending = true; $("sendReport").classList.add("hide");
+  const say = (cls, t) => { $("sendMsg").className = "status " + cls; $("sendMsg").textContent = t; };
+  say("", "Sending your report and chat link to your trainer. Please keep this page open...");
+  try {
+    if (!curResult.pdf) curResult.pdf = await window.buildReportPdf($("reportStage"), r, curResult.info);
+    const pdf64 = curResult.pdf.output("datauristring").split(",")[1];
+    const body = JSON.stringify({ auth: { roll: a.roll, name: a.name, pw: a.pw }, upload: { mock: r.mock, code: r.code, chat: r.chat, total: r.total, file: window.reportFileName(r, curResult.info), pdf: pdf64 } });
+    let ok = false;
+    for (let i = 0; i < 2 && !ok; i++) {
+      await fetch(C.trackUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body }).catch(() => {});
+      for (let k = 0; k < 4 && !ok; k++) {
+        const got = await fetchState(a).catch(() => null);
+        ok = !!(got && got.saved && got.saved[r.mock] === r.code);
+        if (!ok) await new Promise(x => setTimeout(x, 2500));
+      }
+    }
+    if (ok) say("ok", `✓ Sent to your trainer: your Mock ${r.mock} report and chat link. Also click Download PDF to keep your own copy.`);
+    else { say("warn", "Your report could not be sent yet (slow or no internet). Check your connection and click \"Send to trainer again\"."); $("sendReport").classList.remove("hide"); }
+  } catch (e) {
+    say("warn", "Your report could not be sent (" + e.message + "). Click \"Send to trainer again\"."); $("sendReport").classList.remove("hide");
+  }
+  sending = false;
+}
+$("sendReport").onclick = () => sendReport();
 $("dlReport").onclick = async () => {
   if (!curResult) return;
   $("dlReport").disabled = true; $("repMsg").className = "status"; $("repMsg").textContent = "Making your PDF. This takes a few seconds...";
-  try { await window.downloadReport($("reportStage"), curResult.r, curResult.info); $("repMsg").className = "status ok"; $("repMsg").textContent = "Downloaded. Find it in your Downloads folder, and upload it where your trainer asks."; }
+  try { if (!curResult.pdf) curResult.pdf = await window.buildReportPdf($("reportStage"), curResult.r, curResult.info); await window.downloadReport($("reportStage"), curResult.r, curResult.info, curResult.pdf); $("repMsg").className = "status ok"; $("repMsg").textContent = "Downloaded. Find it in your Downloads folder. Keep it: Claude may ask for it in your next mock."; }
   catch (e) { $("repMsg").className = "status warn"; $("repMsg").textContent = "The PDF could not be made in this browser. Please use Google Chrome on a laptop. (" + e.message + ")"; }
   $("dlReport").disabled = false;
 };
