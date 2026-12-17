@@ -1,280 +1,270 @@
-/* Interview Lab app logic. Plain JavaScript, no libraries. */
+/* Interview Lab app: navigation, student details, videos with watch tracking, Mock Room. */
 (function () {
-  'use strict';
+const $ = id => document.getElementById(id);
+const C = window.CONFIG;
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem("il_" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("il_" + k, JSON.stringify(v)); } catch (e) {} }
+};
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const allVideos = () => C.segments.flatMap(s => s.videos.map(v => Object.assign({ seg: s.id, segTitle: s.title }, v)));
 
-  /* ---------- Settings the trainer can change ---------- */
-  var CONFIG = {
-    startDate: '2026-12-08',      // Day 1 of the 14-day plan (local date)
-    formUrl: 'https://docs.google.com/forms/d/e/1FAIpQLScXGmihld60OHsdVb4uNhxNM_nQeH00JqWS8UqD4XDJ0pN_YQ/viewform',
-    aiUrl: 'https://claude.ai/new' // where students take the interview
-  };
+/* ---------- tracking (Google Apps Script, see tracker.gs) ---------- */
+function track(type, item, value, extra) {
+  const st = LS.get("student", null);
+  if (!C.trackUrl || !st) return;
+  const q = LS.get("queue", []);
+  q.push(Object.assign({ roll: st.roll, name: st.name, spec: st.spec, type, item, value, at: new Date().toISOString() }, extra || {}));
+  LS.set("queue", q.slice(-200));
+  flush();
+}
+let flushing = false;
+async function flush() {
+  if (flushing || !C.trackUrl) return;
+  const q = LS.get("queue", []); if (!q.length) return;
+  flushing = true;
+  try {
+    await fetch(C.trackUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ events: q }) });
+    LS.set("queue", LS.get("queue", []).slice(q.length));
+  } catch (e) { /* offline: keep the queue and try again later */ }
+  flushing = false;
+}
+window.addEventListener("online", flush);
+setTimeout(flush, 1500);
 
-  var PLAN = [
-    { from: 1, to: 1, phase: 'Launch', task: 'Class walkthrough. Watch nugget 1, install the free Claude app, and run a 3-question Trial mock by voice.' },
-    { from: 2, to: 5, phase: 'Before the interview', task: 'Watch nuggets 2 to 4 and do their tasks. Complete Mock 1 (your baseline) and submit its report and chat link.' },
-    { from: 6, to: 9, phase: 'In the interview', task: 'Watch nuggets 5 to 8. Complete Mock 2. Do one trio round: play candidate, interviewer and observer.' },
-    { from: 10, to: 12, phase: 'After the interview', task: 'Watch nuggets 9 and 10. Send a real thank-you email to your trio interviewer and screenshot it.' },
-    { from: 13, to: 14, phase: 'Final', task: 'Revise any 3 nuggets. Do the Final mock (no retakes), then write your self-review comparing Mock 1 and Final.' }
-  ];
-  var SUBMIT = [
-    ['Launch', 'Trio names', 1],
-    ['Before', 'Nugget 1 to 4 tasks, Mock 1 report', 5],
-    ['In', 'Mock 2 report, trio observer form', 9],
-    ['After', 'Thank-you email screenshot', 12],
-    ['Final', 'Final report, Claude chat link, self-review', 14]
-  ];
-  var MARKS = [
-    ['Final mock interview (Claude report and chat link)', 14],
-    ['Mock 1 and Mock 2 completed in full (4 each)', 8],
-    ['Nuggets and checklist tasks done on time', 6],
-    ['Self-review: Mock 1 versus Final', 5],
-    ['Trio observer form given to a peer', 4],
-    ['Thank-you email', 3]
-  ];
-  var RUBRIC = [
-    ['First impression', 'Greeting, confidence and setup in the first minute.'],
-    ['Structure and clarity', 'Answers follow a clear order, such as Situation, Task, Action, Result.'],
-    ['Evidence from your profile', 'Real examples from your own source code document, not generic lines.'],
-    ['Basic technical accuracy', 'Finance and analytics basics explained correctly and simply.'],
-    ['Fluency and language', 'Clear grammar, natural flow and few filler words.'],
-    ['Composure under pressure', 'Calm, honest answers to hard or unexpected questions.'],
-    ['Closing and questions', 'A strong close and a thoughtful question for the panel.']
-  ];
-  var MOCKS = { trial: { n: 3, label: 'Trial mock' }, mock1: { n: 10, label: 'Mock 1 (baseline)' }, mock2: { n: 10, label: 'Mock 2' }, final: { n: 10, label: 'Final mock' } };
+/* ---------- navigation ---------- */
+function go(v, push = true) {
+  if (!["home", "learn", "mock"].includes(v)) v = "home";
+  document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
+  document.querySelectorAll(".nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.v === v ? "true" : "false"));
+  if (push && location.hash !== "#" + v) history.pushState(null, "", "#" + v);
+  window.scrollTo({ top: 0 });
+  if (v === "home") renderHome();
+  if (v === "learn") renderLearn();
+  if (v === "mock") renderMock();
+}
+document.querySelectorAll(".nav button").forEach(b => b.onclick = () => go(b.dataset.v));
+document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", e => { e.preventDefault(); go(b.dataset.go); }));
+window.addEventListener("popstate", () => go(location.hash.slice(1), false));
 
-  /* ---------- Small helpers ---------- */
-  function $(id) { return document.getElementById(id); }
-  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem('il_' + k)); localStorage.setItem('il_' + k, JSON.stringify(v)); } catch (e) { return null; } }
-  function localDate(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-  function dayNumber() {
-    var p = CONFIG.startDate.split('-').map(Number);
-    var start = new Date(p[0], p[1] - 1, p[2]);
-    var now = new Date(); now.setHours(0, 0, 0, 0);
-    return Math.floor((now - start) / 864e5) + 1;
-  }
-  function dateOfDay(n) {
-    var p = CONFIG.startDate.split('-').map(Number);
-    var d = new Date(p[0], p[1] - 1, p[2] + n - 1);
-    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-  }
-  function fmtTime(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
-  function copyText(text, msgEl) {
-    function ok() { msgEl.textContent = 'Copied. Now paste it in your AI app.'; }
-    function fallback() {
-      var t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
-      document.body.appendChild(t); t.select();
-      var done = false; try { done = document.execCommand('copy'); } catch (e) { done = false; }
-      document.body.removeChild(t);
-      if (done) ok(); else msgEl.textContent = 'Copy did not work on this phone. Use "Download report" instead.';
-    }
-    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(ok, fallback); else fallback();
-  }
-  function download(name, blob) {
-    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
-  }
+/* ---------- student details ---------- */
+let afterDetails = null;
+function renderWho() {
+  const st = LS.get("student", null);
+  $("whoAv").textContent = st ? st.name.trim().charAt(0).toUpperCase() : "?";
+  $("whoName").textContent = st ? `${st.name.split(" ")[0]} · ${st.roll}` : "Add your details";
+}
+function askDetails(then) {
+  const st = LS.get("student", {}) || {};
+  $("stName").value = st.name || ""; $("stRoll").value = st.roll || ""; $("stSpec").value = st.spec || "";
+  $("dmErr").textContent = ""; afterDetails = then || null;
+  $("detailsModal").classList.remove("hide"); setTimeout(() => $("stName").focus(), 50);
+}
+function needDetails(then) { if (LS.get("student", null)) then(); else askDetails(then); }
+$("whoBtn").onclick = () => askDetails();
+$("dmCancel").onclick = () => $("detailsModal").classList.add("hide");
+$("dmSave").onclick = () => {
+  const name = $("stName").value.trim().replace(/\s+/g, " "), roll = $("stRoll").value.trim().toUpperCase().replace(/\s+/g, ""), spec = $("stSpec").value;
+  if (name.length < 3) return $("dmErr").textContent = "Please enter your full name.";
+  if (roll.length < 3) return $("dmErr").textContent = "Please enter your roll number.";
+  if (!spec) return $("dmErr").textContent = "Please choose your specialisation.";
+  const old = LS.get("student", null);
+  LS.set("student", { name, roll, spec });
+  $("detailsModal").classList.add("hide"); renderWho();
+  if (!old || old.roll !== roll || old.name !== name) track("hello", "site", 1);
+  const f = afterDetails; afterDetails = null; if (f) f();
+  renderHome();
+};
 
-  /* ---------- Tabs ---------- */
-  var tabs = document.querySelectorAll('.tab');
-  function show(v) {
-    tabs.forEach(function (t) { t.setAttribute('aria-selected', t.dataset.v === v ? 'true' : 'false'); });
-    document.querySelectorAll('.view').forEach(function (s) { s.classList.toggle('on', s.id === 'v-' + v); });
-    window.scrollTo(0, 0);
-    if (v === 'home') renderHome();
-    if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v);
-  }
-  tabs.forEach(function (t) { t.addEventListener('click', function () { show(t.dataset.v); }); });
+/* ---------- home ---------- */
+function renderHome() {
+  const before = C.segments[0].videos, w = LS.get("watch", {});
+  const done = before.filter(v => (w[v.id] || 0) >= C.watchedAt).length;
+  $("homeRing").style.setProperty("--p", Math.round(done / before.length * 100));
+  $("homeRingTxt").textContent = `${done}/${before.length}`;
+  $("homeRingSub").textContent = done === before.length ? "Before the interview set complete" : "Before the interview set";
+  const res = LS.get("results", {});
+  $("homeMocks").innerHTML = [1, 2, 3].map(m => `<div class="mockDot${res[m] ? " done" : ""}"><b>Mock ${m}</b>${res[m] ? `${res[m].total}/35` : "Not yet"}</div>`).join("");
+}
 
-  /* ---------- Home ---------- */
-  ['stName', 'stRoll', 'stSpec'].forEach(function (id) {
-    var el = $(id); var v = store(id); if (v) el.value = v;
-    el.addEventListener('change', function () { store(id, el.value.trim()); });
-    el.addEventListener('input', function () { store(id, el.value.trim()); });
-  });
-  function renderHome() {
-    var d = dayNumber();
-    var dd = Math.min(Math.max(d, 1), 14);
-    var cur = PLAN.filter(function (p) { return dd >= p.from && dd <= p.to; })[0];
-    $('dayTitle').textContent = d < 1 ? 'Starts on ' + dateOfDay(1) : d > 14 ? 'The 14 days are complete' : 'Day ' + d + ' of 14';
-    $('phasePill').textContent = cur.phase;
-    $('todayTask').textContent = d > 14 ? 'Keep practising in the Mock Room before every real interview.' : 'This phase: ' + cur.task;
-    var done = store('nDone') || {};
-    var mocks = store('mocks') || {};
-    var nCount = Object.keys(done).length;
-    var mCount = ['mock1', 'mock2', 'final'].filter(function (k) { return mocks[k]; }).length;
-    var pct = Math.round((nCount + mCount) / 13 * 100);
-    $('progBar').style.width = pct + '%';
-    $('progText').textContent = nCount + ' of 10 nuggets done, ' + mCount + ' of 3 mocks done';
-    $('planList').innerHTML = PLAN.map(function (p, i) {
-      var state = d > p.to ? 'done' : (d >= p.from && d <= p.to ? 'today' : '');
-      var days = p.from === p.to ? 'Day ' + p.from + ', ' + dateOfDay(p.from) : 'Days ' + p.from + ' to ' + p.to + ', ' + dateOfDay(p.from) + ' to ' + dateOfDay(p.to);
-      return '<li><span class="num ' + state + '">' + (i + 1) + '</span><div><b>' + esc(p.phase) + '</b><br><small>' + esc(days) + '</small><p style="margin:.3em 0 0">' + esc(p.task) + '</p></div></li>';
-    }).join('');
+/* ---------- learn ---------- */
+let segOn = "before";
+function renderLearn() {
+  const w = LS.get("watch", {});
+  $("segList").innerHTML = C.segments.map(s => {
+    const n = s.videos.length, d = s.videos.filter(v => (w[v.id] || 0) >= C.watchedAt).length;
+    return `<button class="seg" role="tab" aria-selected="${s.id === segOn}" data-seg="${s.id}"><b>${esc(s.title)}</b><small>${s.status === "open" ? `${d} of ${n} watched` : esc(s.soonText)}</small>${s.status === "open" ? `<div class="bar"><i style="width:${n ? d / n * 100 : 0}%"></i></div>` : ""}</button>`;
+  }).join("") + `<div class="note" style="font-size:14px">Watch the <b>Before the interview</b> videos before Mock 1. They show you what a good answer looks like.</div>`;
+  $("segList").querySelectorAll(".seg").forEach(b => b.onclick = () => { segOn = b.dataset.seg; renderLearn(); });
+  const s = C.segments.find(x => x.id === segOn);
+  if (s.status !== "open" || !s.videos.length) {
+    $("segBody").innerHTML = `<h2>${esc(s.title)}</h2><p class="soft">${esc(s.blurb)}</p><div class="soon"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><h3>${esc(s.soonText || "Coming soon")}</h3><p class="soft" style="margin:0">These videos will appear here. Keep going with the Before the interview set and your mocks.</p></div>`;
+    return;
   }
+  $("segBody").innerHTML = `<h2>${esc(s.title)}</h2><p class="soft">${esc(s.blurb)}</p><div class="vgrid">${s.videos.map(v => {
+    const p = Math.min(1, w[v.id] || 0), done = p >= C.watchedAt;
+    return `<button class="vcard" data-vid="${v.id}"><div class="thumb" style="background-image:url('videos/${v.id}.jpg')"><span class="badge">${done ? '<span class="pill good">&#10003; Watched</span>' : p > 0.02 ? `<span class="pill acc">${Math.round(p * 100)}% watched</span>` : ""}</span><span class="play"><i><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></i></span><span class="dur">${esc(v.mins)}</span>${p > 0.02 ? `<span class="vbar"><i style="width:${p * 100}%"></i></span>` : ""}</div>
+    <div class="vbody"><span class="k">Video ${esc(v.n)}</span><h3>${esc(v.title)}</h3><p>${esc(v.desc)}</p><div class="act"><span class="btn ${done ? "ghost" : "acc"} sm">${done ? "Watch again" : p > 0.02 ? "Continue" : "Watch"}</span></div></div></button>`;
+  }).join("")}</div>`;
+  $("segBody").querySelectorAll(".vcard").forEach(b => b.onclick = () => needDetails(() => openVideo(b.dataset.vid)));
+}
 
-  /* ---------- Learn ---------- */
-  var NG = window.NUGGETS || [];
-  var cur = null, sceneIx = 0, playing = false, sceneTimer = null;
-  function renderNuggetList() {
-    var d = dayNumber(), done = store('nDone') || {};
-    $('nuggetList').innerHTML = NG.map(function (n) {
-      var ready = !!n.scenes && d >= n.day;
-      var status = done[n.id] ? '<span class="pill good">Done</span>' : ready ? '<span class="pill acc">Open</span>' : '<span class="pill">Opens ' + esc(dateOfDay(n.day)) + '</span>';
-      return '<li><span class="num ' + (done[n.id] ? 'done' : '') + '">' + n.id + '</span><div style="flex:1"><small>' + esc(n.stage) + '</small><br><b>' + esc(n.title) + '</b><div style="margin-top:6px">' + status + '</div></div>' +
-        (ready ? '<button class="btn ghost" data-ng="' + n.id + '">Watch</button>' : '') + '</li>';
-    }).join('');
-    $('nuggetList').querySelectorAll('[data-ng]').forEach(function (b) { b.addEventListener('click', function () { openNugget(+b.dataset.ng); }); });
+/* ---------- player with honest watch tracking (counts real playing time, not skipping) ---------- */
+let cur = null, played = 0, lastT = 0, sentMarks = {};
+const vid = $("pmVideo");
+function openVideo(id) {
+  const list = allVideos(), v = list.find(x => x.id === id); if (!v) return;
+  cur = v; played = 0; lastT = 0; sentMarks = {};
+  $("pmKicker").textContent = `${v.segTitle} · Video ${v.n}`;
+  $("pmTitle").textContent = v.title; $("pmDesc").textContent = v.desc;
+  const idx = list.findIndex(x => x.id === id); const nx = list[idx + 1];
+  $("pmNext").classList.toggle("hide", !nx); $("pmNext").onclick = () => openVideo(nx.id);
+  vid.src = `videos/${v.id}.mp4`; vid.poster = `videos/${v.id}.jpg`;
+  updStatus();
+  $("playerModal").classList.remove("hide");
+  vid.play().catch(() => {});
+  track("open", v.id, 0);
+}
+function updStatus() {
+  const p = (LS.get("watch", {})[cur.id] || 0);
+  $("pmStatus").className = "pill " + (p >= C.watchedAt ? "good" : "acc");
+  $("pmStatus").textContent = p >= C.watchedAt ? "\u2713 Watched" : `${Math.round(p * 100)}% watched`;
+}
+vid.addEventListener("timeupdate", () => {
+  if (!cur || !vid.duration) return;
+  const t = vid.currentTime, dt = t - lastT; lastT = t;
+  if (dt > 0 && dt < 3 && !vid.paused) played += vid.playbackRate > 2 ? dt * 2 / vid.playbackRate : dt; // faster than 2x counts less
+  const frac = Math.min(1, played / vid.duration);
+  const w = LS.get("watch", {});
+  if (frac > (w[cur.id] || 0)) {
+    w[cur.id] = Math.round(frac * 1000) / 1000; LS.set("watch", w);
+    for (const m of [0.5, C.watchedAt]) if (frac >= m && !sentMarks[m]) { sentMarks[m] = 1; track("watch", cur.id, Math.round(m * 100)); }
+    updStatus();
   }
-  function openNugget(id) {
-    cur = NG.filter(function (n) { return n.id === id; })[0];
-    if (!cur) return;
-    sceneIx = 0; stopNugget();
-    $('nuggetList').classList.add('hide'); $('nuggetPlayerBox').classList.remove('hide');
-    $('ngTitle').textContent = 'Nugget ' + cur.id + '. ' + cur.title;
-    $('ngDots').innerHTML = cur.scenes.map(function () { return '<i></i>'; }).join('');
-    $('ngCheckBox').innerHTML = '<h3>Checklist</h3><ol style="padding-left:20px;margin:0">' + cur.checklist.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ol>';
-    $('ngTaskBox').innerHTML = '<h3>Your task</h3><p>' + esc(cur.task) + '</p>';
-    drawScene();
-    window.scrollTo(0, 0);
-  }
-  function drawScene() {
-    var s = cur.scenes[sceneIx];
-    $('ngStage').innerHTML = '<div class="scene-in" style="position:absolute;inset:0">' + s.svg + '</div>';
-    $('ngCap').innerHTML = s.text; // trusted, authored content
-    $('ngDots').querySelectorAll('i').forEach(function (d, i) { d.classList.toggle('on', i <= sceneIx); });
-    $('ngPrev').disabled = sceneIx === 0;
-    $('ngNext').disabled = sceneIx === cur.scenes.length - 1;
-  }
-  function speak(text, done) {
-    if (!('speechSynthesis' in window) || !$('ngVoice').checked) { sceneTimer = setTimeout(done, 6500); return; }
-    try {
-      speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(text);
-      var v = pickVoice(); if (v) u.voice = v;
-      u.rate = 0.95; u.lang = v ? v.lang : 'en-IN';
-      var finished = false;
-      u.onend = function () { if (!finished) { finished = true; sceneTimer = setTimeout(done, 700); } };
-      u.onerror = function () { if (!finished) { finished = true; sceneTimer = setTimeout(done, 4000); } };
-      speechSynthesis.speak(u);
-    } catch (e) { sceneTimer = setTimeout(done, 6500); }
-  }
-  function pickVoice() {
-    if (!('speechSynthesis' in window)) return null;
-    var vs = speechSynthesis.getVoices() || [];
-    return vs.filter(function (v) { return /en[-_]IN/i.test(v.lang); })[0] || vs.filter(function (v) { return /^en/i.test(v.lang); })[0] || null;
-  }
-  if ('speechSynthesis' in window) { try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = function () { speechSynthesis.getVoices(); }; } catch (e) { } }
-  function playScene() {
-    if (!playing) return;
-    drawScene();
-    speak(cur.scenes[sceneIx].say, function () {
-      if (!playing) return;
-      if (sceneIx < cur.scenes.length - 1) { sceneIx++; playScene(); } else { stopNugget(); }
-    });
-  }
-  function stopNugget() {
-    playing = false; clearTimeout(sceneTimer);
-    try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) { }
-    $('ngPlay').textContent = 'Play';
-  }
-  $('ngPlay').addEventListener('click', function () {
-    if (playing) { stopNugget(); return; }
-    if (sceneIx === cur.scenes.length - 1) sceneIx = 0;
-    playing = true; $('ngPlay').textContent = 'Pause'; playScene();
-  });
-  $('ngNext').addEventListener('click', function () { stopNugget(); if (sceneIx < cur.scenes.length - 1) { sceneIx++; drawScene(); } });
-  $('ngPrev').addEventListener('click', function () { stopNugget(); if (sceneIx > 0) { sceneIx--; drawScene(); } });
-  $('backToList').addEventListener('click', function () { stopNugget(); $('nuggetPlayerBox').classList.add('hide'); $('nuggetList').classList.remove('hide'); renderNuggetList(); });
-  $('ngDone').addEventListener('click', function () {
-    var done = store('nDone') || {}; done[cur.id] = localDate(new Date()); store('nDone', done);
-    $('ngDone').textContent = 'Marked as done'; setTimeout(function () { $('ngDone').textContent = 'Mark this nugget as done'; }, 2000);
-  });
+});
+vid.addEventListener("seeked", () => { lastT = vid.currentTime; });
+vid.addEventListener("ended", () => {
+  const w = LS.get("watch", {});
+  if ((w[cur.id] || 0) < C.watchedAt && played / vid.duration >= C.watchedAt - 0.05) { w[cur.id] = 1; LS.set("watch", w); track("watch", cur.id, 100); updStatus(); }
+});
+function closePlayer() {
+  vid.pause(); $("playerModal").classList.add("hide");
+  if (cur) { const p = LS.get("watch", {})[cur.id] || 0; track("close", cur.id, Math.round(p * 100)); }
+  vid.removeAttribute("src"); vid.load(); cur = null; renderLearn(); renderHome();
+}
+$("pmClose").onclick = closePlayer;
+$("playerModal").addEventListener("click", e => { if (e.target.id === "playerModal") closePlayer(); });
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (!$("playerModal").classList.contains("hide")) closePlayer();
+  else if (!$("detailsModal").classList.contains("hide")) $("detailsModal").classList.add("hide");
+});
 
-  /* ---------- Mock Room: interview inside Claude ---------- */
-  ['resume', 'jd', 'mType'].forEach(function (id) {
-    var el = $(id), v = store('f_' + id); if (v) el.value = v;
-    el.addEventListener('input', function () { store('f_' + id, el.value); });
-    el.addEventListener('change', function () { store('f_' + id, el.value); mockState(); });
-  });
-  function interviewPrompt() {
-    var type = $('mType').value, m = MOCKS[type], n = m.n;
-    var mix = n === 3 ? '1 HR question, 1 question about my resume, and 1 basic finance or business analytics question'
-      : '4 HR questions, 3 questions about my resume, 2 basic finance or business analytics questions (fresher MBA level, answerable by a finance or an analytics student), and 1 polite pressure question';
-    var spec = $('stSpec').value || 'Finance and Business Analytics';
-    return 'Act as a senior campus recruiter taking a live ' + m.label + ' interview of an MBA fresher (' + spec + ') for the role in the job description below. I will answer by voice, using speech to text.\n\n' +
-      'HOW TO RUN THE INTERVIEW\n' +
-      '- Ask exactly ' + n + ' questions in total: ' + mix + '.\n' +
-      '- Base resume questions on real items in my resume, and HR questions on the role and company in the job description.\n' +
-      '- Ask ONE question at a time, starting with "Question 1 of ' + n + '". Then stop and wait for my answer.\n' +
-      '- During the interview give no feedback, no tips and no praise. After each answer, reply only with a short neutral line (such as "Thank you.") and the next question.\n' +
-      '- If an answer is very short or vague, you may ask one short follow-up before moving on. Use at most ' + (n === 3 ? 1 : 2) + ' follow-ups in the whole interview.\n' +
-      '- Keep each question under 30 words, in simple spoken English, like a real panel.\n' +
-      (type === 'final' ? '- Make the questions different from common textbook questions.\n' : '') +
-      '- My answers come from speech to text. Ignore small recognition slips, but do judge my grammar, word choice and filler words (um, uh, like, basically, actually, you know).\n\n' +
-      'AFTER MY LAST ANSWER, write my report in exactly this format, in plain text:\n\n' +
-      'INTERVIEW LAB REPORT\n' +
-      'Mock: ' + m.label + '\nName: ' + ($('stName').value.trim() || '(not given)') + '\nRoll number: ' + ($('stRoll').value.trim() || '(not given)') + '\nSpecialisation: ' + spec + '\n' +
-      'Questions answered: (number)\n' +
-      'SCORES (1 to 5, one line of reason each)\n' +
-      RUBRIC.map(function (r, i) { return (i + 1) + '. ' + r[0] + ': x/5'; }).join('\n') + '\n' +
-      'Total: xx/35\n' +
-      'LANGUAGE: my 5 most important grammar or word-choice mistakes, quoted, each with the corrected version.\n' +
-      'FILLER WORDS: count of each filler word I used, and the total.\n' +
-      'ANSWER BY ANSWER: for each question, one line on what worked and one on what to improve, including fit with the job description.\n' +
-      'BETTER ANSWERS: rewrite my 2 weakest answers in my own voice, using only facts from my resume. Do not invent achievements.\n' +
-      'PRACTISE NEXT: the 3 most important things to practise before my next mock.\n\n' +
-      'Do not write the report until I have answered all ' + n + ' questions. Start now with Question 1.\n\n' +
-      'MY RESUME:\n' + ($('resume').value.trim() || '(not given)') + '\n\nJOB DESCRIPTION:\n' + ($('jd').value.trim() || '(not given)');
-  }
-  function mockState() {
-    var mocks = store('mocks') || {}, type = $('mType').value;
-    $('finalNote').classList.toggle('hide', !(type === 'final' && mocks.final));
-  }
-  mockState();
-  $('openAI').href = CONFIG.aiUrl;
-  $('copyIPrompt').addEventListener('click', function () {
-    if (!$('stName').value.trim() || !$('stRoll').value.trim()) { $('copyIMsg').textContent = 'Add your name and roll number on the Home tab first.'; return; }
-    if (!$('resume').value.trim() || !$('jd').value.trim()) { $('copyIMsg').textContent = 'Paste your resume and the job description first.'; return; }
-    copyText(interviewPrompt(), $('copyIMsg'));
-  });
-  var rp = store('f_reportPaste'); if (rp) $('reportPaste').value = rp;
-  $('reportPaste').addEventListener('input', function () { store('f_reportPaste', $('reportPaste').value); });
-  function readReport(t) {
-    var mock = (t.match(/^\s*Mock:\s*(.+)$/im) || [])[1] || '';
-    var type = null;
-    Object.keys(MOCKS).forEach(function (k) { if (mock.toLowerCase().indexOf(MOCKS[k].label.toLowerCase()) >= 0) type = k; });
-    var tot = t.match(/Total:\s*(\d{1,2})\s*\/\s*35/i);
-    return { ok: /INTERVIEW LAB REPORT/i.test(t), type: type, total: tot ? +tot[1] : null };
-  }
-  $('saveReport').addEventListener('click', function () {
-    var t = $('reportPaste').value.trim(), r = readReport(t), msg = $('saveMsg');
-    if (!t) { msg.textContent = 'Paste the report from Claude first.'; return; }
-    if (!r.ok || !r.type) { msg.textContent = 'This does not look like the full report. In Claude, copy the whole last message that starts with INTERVIEW LAB REPORT.'; return; }
-    var mocks = store('mocks') || {};
-    if (r.type !== 'trial') { mocks[r.type] = { date: localDate(new Date()), total: r.total }; store('mocks', mocks); }
-    store('report_' + r.type, t);
-    msg.textContent = 'Saved: ' + MOCKS[r.type].label + (r.total !== null ? ', total ' + r.total + ' out of 35' : '') + '. Now download it or copy it for the submission form.';
-    $('repActions').classList.remove('hide');
-    $('repActions').dataset.type = r.type;
-    mockState(); renderHome();
-  });
-  function repName() { return ('InterviewLab_' + ($('stRoll').value || $('stName').value || 'student') + '_' + ($('repActions').dataset.type || 'mock')).replace(/[^A-Za-z0-9_-]+/g, '_'); }
-  $('dlReport').addEventListener('click', function () { download(repName() + '_report.txt', new Blob([$('reportPaste').value.trim()], { type: 'text/plain' })); $('dlMsg').textContent = 'Report saved to your Downloads folder.'; });
-  $('copyReport').addEventListener('click', function () { copyText($('reportPaste').value.trim(), $('dlMsg')); });
-  $('newMock').addEventListener('click', function () { $('reportPaste').value = ''; store('f_reportPaste', ''); $('saveMsg').textContent = ''; $('dlMsg').textContent = ''; $('repActions').classList.add('hide'); window.scrollTo(0, 0); });
+/* ---------- mock room ---------- */
+let mock = 1;
+const MOCKINFO = {
+  1: ["Foundation", "Up to 20 questions. A friendly HR-style round on your resume, motivation and the basics."],
+  2: ["Depth", "Up to 20 questions. Deeper resume questions, a short case, and questions on your Mock 1 weak spots."],
+  3: ["Final panel", "22 to 25 questions. A real panel with mild pressure. Your final 4-page report compares all three mocks."]
+};
+function renderMock() {
+  const res = LS.get("results", {});
+  if (!renderMock.init) { const n = [1, 2, 3].find(m => !res[m]) || 3; mock = n; renderMock.init = true; }
+  $("mockPick").innerHTML = [1, 2, 3].map(m => `<button class="mp" aria-pressed="${m === mock}" data-m="${m}"><span class="st">${res[m] ? `<span class="pill good">&#10003; ${res[m].total}/35</span>` : m === mock ? '<span class="pill acc">Selected</span>' : ""}</span><span class="k">Mock ${m} of 3</span><h3>${MOCKINFO[m][0]}</h3><p>${MOCKINFO[m][1]}</p></button>`).join("");
+  $("mockPick").querySelectorAll(".mp").forEach(b => b.onclick = () => { mock = Number(b.dataset.m); resetReport(); renderMock(); });
+  const inp = LS.get("inputs", {});
+  if (!$("resume").value && inp.resume) $("resume").value = inp.resume;
+  if (!$("jd").value && inp.jd) $("jd").value = inp.jd;
+  $("jdAdvice").textContent = mock === 1 ? "Paste the resume you made for one real job, and that job's description. Keep them saved: you will use the same pair in Mock 2."
+    : mock === 2 ? "Use the same resume and job description as Mock 1, so your improvement is easy to see. They are filled in from last time if you used this laptop."
+    : "Keep the same resume and job description, or switch to a new pair for a different job. Either is fine: the same 4 anchor questions still compare all three mocks fairly.";
+  $("jdChangeRow").classList.toggle("hide", mock !== 3);
+  const need = mock === 1 ? [] : mock === 2 ? [1] : [1, 2];
+  const have = need.filter(m => res[m]), miss = need.filter(m => !res[m]);
+  $("earlierBox").classList.toggle("hide", mock === 1);
+  $("uploadHint").classList.toggle("hide", !miss.length);
+  if (mock > 1) $("earlierBox").innerHTML = (have.length ? `<b>&#10003; Found on this laptop:</b> ${have.map(m => `Mock ${m} result (${res[m].total}/35)`).join(", ")}. It goes into your prompt automatically.` : "") +
+    (miss.length ? `${have.length ? "<br>" : ""}<b>Not found on this laptop: ${miss.map(m => `Mock ${m}`).join(" and ")}.</b> When you paste the prompt into Claude, also attach your ${miss.map(m => `Mock ${m}`).join(" and ")} report PDF${miss.length > 1 ? "s" : ""}. Claude reads your earlier results from them.` : "");
+  const t = LS.get("timer", {})[mock];
+  showTime(t ? t.secs : 0);
+  $("tStart").disabled = !!(tRun); $("tStop").disabled = !tRun;
+  $("sl4").classList.toggle("done", !!res[mock]);
+}
+["resume", "jd"].forEach(id => $(id).addEventListener("input", () => { const i = LS.get("inputs", {}); i[id] = $(id).value; LS.set("inputs", i); }));
 
-  /* ---------- Submit and Marks ---------- */
-  $('formBox').innerHTML = CONFIG.formUrl && /^https:\/\//.test(CONFIG.formUrl)
-    ? '<h3>Submission form</h3><p>Open the form, choose the phase, and attach or link your work.</p><a class="btn acc" style="display:inline-flex;align-items:center;text-decoration:none" href="' + esc(CONFIG.formUrl) + '" target="_blank" rel="noopener">Open the submission form</a>'
-    : '<h3>Submission form</h3><p>Your trainer will share the form link here soon. Keep your reports and chat links saved until then.</p>';
-  $('subTable').innerHTML = SUBMIT.map(function (s) { return '<tr><td><b>' + esc(s[0]) + '</b></td><td>' + esc(s[1]) + '</td><td class="n">' + esc(dateOfDay(s[2])) + '</td></tr>'; }).join('');
-  $('marksTable').innerHTML = MARKS.map(function (m) { return '<tr><td>' + esc(m[0]) + '</td><td class="n">' + m[1] + '</td></tr>'; }).join('') + '<tr><td><b>Total</b></td><td class="n"><b>40</b></td></tr>';
-  $('rubricList').innerHTML = RUBRIC.map(function (r, i) { return '<li><span class="num">' + (i + 1) + '</span><div><b>' + esc(r[0]) + '</b><br>' + esc(r[1]) + '</div></li>'; }).join('');
+$("copyPrompt").onclick = () => needDetails(async () => {
+  const resume = $("resume").value.trim(), jd = $("jd").value.trim();
+  if (resume.length < 200) { $("copyMsg").className = "status warn"; $("copyMsg").textContent = "Please paste your full resume text in Step 2 first."; $("resume").focus(); return; }
+  if (jd.length < 150) { $("copyMsg").className = "status warn"; $("copyMsg").textContent = "Please paste the full job description in Step 2 first."; $("jd").focus(); return; }
+  const st = LS.get("student", {}), res = LS.get("results", {});
+  const earlier = mock === 1 ? [] : (mock === 2 ? [res[1]] : [res[1], res[2]]).filter(Boolean);
+  const text = window.buildPrompt(mock, { name: st.name, spec: st.spec, resume, jd, earlier, jdChanged: mock === 3 && $("jdChanged").checked });
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+    const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand("copy"); } catch (e2) {} ta.remove();
+  }
+  $("copyMsg").className = "status " + (ok ? "ok" : "warn");
+  $("copyMsg").textContent = ok ? `Mock ${mock} prompt copied. Now click Open Claude, paste it into a new chat and send.` : "Copy did not work in this browser. Please try Google Chrome.";
+  if (ok) { $("sl3").classList.add("done"); track("prompt", "mock" + mock, 1); }
+});
 
-  /* ---------- Start ---------- */
-  renderNuggetList();
-  var start = (location.hash || '').replace('#', '');
-  show(['home', 'learn', 'mock', 'submit', 'marks'].indexOf(start) >= 0 ? start : 'home');
+/* timer */
+let tRun = null, tBase = 0, tStartAt = 0;
+function fmt(s) { s = Math.round(s); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; }
+function showTime(s) { $("tDisp").textContent = fmt(s); }
+$("tStart").onclick = () => {
+  tBase = 0; tStartAt = Date.now();
+  tRun = setInterval(() => showTime((Date.now() - tStartAt) / 1000), 500);
+  $("tStart").disabled = true; $("tStop").disabled = false; $("tNote").textContent = "Timer running. Stop it when Claude says the interview has ended.";
+};
+$("tStop").onclick = () => {
+  clearInterval(tRun); tRun = null;
+  const secs = Math.round((Date.now() - tStartAt) / 1000);
+  const t = LS.get("timer", {}); t[mock] = { secs, at: new Date().toISOString() }; LS.set("timer", t);
+  showTime(secs); $("tStart").disabled = false; $("tStop").disabled = true;
+  $("tNote").textContent = `Saved: ${fmt(secs)} minutes. This time is printed on your report.`;
+};
+
+/* report */
+let curResult = null;
+function resetReport() { curResult = null; $("dlReport").classList.add("hide"); $("previewWrap").classList.add("hide"); $("repMsg").textContent = ""; }
+$("makeReport").onclick = () => needDetails(async () => {
+  let r;
+  try { r = window.parseResult($("resultPaste").value); }
+  catch (e) { $("repMsg").className = "status warn"; $("repMsg").textContent = e.message; return; }
+  if (r.mock !== mock) { mock = r.mock; renderMock(); }
+  const st = LS.get("student", {}), res = LS.get("results", {}), t = LS.get("timer", {})[r.mock];
+  const info = { name: st.name, roll: st.roll, spec: st.spec, date: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }), time: t ? `${Math.round(t.secs / 60)} min` : "" };
+  if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  const stage = $("reportStage");
+  const local = {}; if (r.mock === 3) { if (res[1]) local[1] = res[1]; if (res[2]) local[2] = res[2]; }
+  window.renderReport(r, info, local, stage);
+  // on-screen preview: a scaled copy of the same pages
+  const inner = $("previewInner"); inner.innerHTML = stage.innerHTML;
+  stage.querySelectorAll("canvas").forEach((c, i) => { const d = inner.querySelectorAll("canvas")[i]; d.getContext("2d").drawImage(c, 0, 0); });
+  inner.querySelectorAll(".rp").forEach(p => p.classList.add("rpage"));
+  $("previewWrap").classList.remove("hide");
+  const fit = () => { const w = $("previewWrap").clientWidth - 44; const s = Math.min(1, w / 794); inner.style.transform = `scale(${s})`; inner.style.width = "794px"; inner.style.height = (inner.scrollHeight * s) + "px"; };
+  inner.style.height = ""; fit(); window.onresize = fit;
+  res[r.mock] = r; LS.set("results", res);
+  curResult = { r, info };
+  $("dlReport").classList.remove("hide");
+  $("repMsg").className = "status ok";
+  $("repMsg").textContent = `Your Mock ${r.mock} report is ready: ${r.total}/35. Check it below, then click Download PDF.`;
+  $("sl4").classList.add("done");
+  track("mock", "mock" + r.mock, r.total, { mins: t ? Math.round(t.secs / 60) : null, questions: r.questions_asked, typed: r.typed_suspected });
+  renderHome(); renderMock();
+});
+$("dlReport").onclick = async () => {
+  if (!curResult) return;
+  $("dlReport").disabled = true; $("repMsg").className = "status"; $("repMsg").textContent = "Making your PDF. This takes a few seconds...";
+  try { await window.downloadReport($("reportStage"), curResult.r, curResult.info); $("repMsg").className = "status ok"; $("repMsg").textContent = "Downloaded. Find it in your Downloads folder, and upload it where your trainer asks."; }
+  catch (e) { $("repMsg").className = "status warn"; $("repMsg").textContent = "The PDF could not be made in this browser. Please use Google Chrome on a laptop. (" + e.message + ")"; }
+  $("dlReport").disabled = false;
+};
+
+/* ---------- start ---------- */
+renderWho();
+go(location.hash.slice(1) || "home", false);
 })();

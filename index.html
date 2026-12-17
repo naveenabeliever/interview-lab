@@ -3,259 +3,205 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Interview Lab</title>
+<title>Interview Lab · Presidency University</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Sofia+Sans+Condensed:wght@700;800&display=swap" rel="stylesheet">
-<style>
-/*
-VOICE: a calm, serious coach; short sentences; one thing to do at a time.
-IDEA: an interview room: a waiting room (Home), a library (Learn), the hot seat (Mock Room), the HR desk (Submit, Marks).
-PICTURE: the live voice meter and the question card are the picture in the Mock Room; simple flat scenes in nuggets.
-COLOUR and TYPE: white, ink black, vermilion accent; Sofia Sans Condensed for titles, Instrument Sans for text.
-LAYOUT: one phone-width column, bottom tab bar, cards stacked; wider screens centre the column.
-*/
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#0b0b10,#f4efec);--soft:light-dark(#5b5b66,#b9aea8);--line:light-dark(#e6e2df,#3a2f2a);--card:light-dark(#faf8f6,#1d1613);--acc:#ff4a1c;--accInk:#ffffff;--good:light-dark(#0a7a45,#4fd18f);--warn:light-dark(#a15c00,#f0b35a);--bad:light-dark(#c2261b,#ff7a6b)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html,body{margin:0;background:var(--bg);color:var(--ink)}
-body{font:16px/1.55 "Instrument Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:84px}
-h1,h2,h3{font-family:"Sofia Sans Condensed","Arial Narrow",system-ui,sans-serif;line-height:1.05;margin:0 0 .4em;text-wrap:balance}
-h1{font-size:clamp(34px,8vw,48px);font-weight:800}
-h2{font-size:28px;font-weight:800}
-h3{font-size:21px;font-weight:700}
-p{margin:.3em 0 .8em}
-small,.soft{color:var(--soft)}
-.wrap{max-width:720px;margin:0 auto;padding:20px 16px}
-.hero{background:var(--acc);color:#fff;padding:28px 16px 24px}
-.hero .wrap{padding:0 16px}
-.hero p{color:#fff;opacity:.95;margin:0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.btn{appearance:none;border:0;border-radius:12px;min-height:46px;padding:10px 18px;font:600 16px/1.2 inherit;font-family:inherit;cursor:pointer;background:var(--ink);color:var(--bg)}
-.btn.acc{background:var(--acc);color:var(--accInk)}
-.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
-.btn:disabled{opacity:.45;cursor:not-allowed}
-.btn:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,.tab:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-label{display:block;font-weight:600;margin:12px 0 4px}
-input,textarea,select{width:100%;font:16px/1.45 inherit;font-family:inherit;padding:12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
-textarea{min-height:120px;resize:vertical}
-.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);z-index:10;padding-bottom:env(safe-area-inset-bottom)}
-.tab{appearance:none;background:none;border:0;color:var(--soft);font:600 12.5px/1.2 inherit;font-family:inherit;padding:8px 2px 10px;min-height:60px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
-.tab svg{width:24px;height:24px}
-.tab[aria-selected=true]{color:var(--acc)}
-.view{display:none}.view.on{display:block}
-.bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden}
-.bar>i{display:block;height:100%;background:var(--acc);width:0;transition:width .4s}
-table{width:100%;border-collapse:collapse;font-size:15px}
-th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}
-td.n,th.n{text-align:right;white-space:nowrap}
-.pill{display:inline-block;font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--line);color:var(--ink)}
-.pill.acc{background:var(--acc);color:#fff}
-.pill.good{background:var(--good);color:#fff}
-.list{list-style:none;padding:0;margin:0}
-.list li{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
-.list li:last-child{border:0}
-.num{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--line)}
-.num.done{background:var(--good);color:#fff}
-.num.today{background:var(--acc);color:#fff}
-.qcard{background:var(--ink);color:var(--bg);border-radius:16px;padding:20px;margin:12px 0}
-.qcard .qn{font-size:13px;opacity:.75;font-weight:600}
-.qcard .qt{font-size:22px;font-weight:600;line-height:1.3;margin-top:6px}
-.meter{height:64px;display:flex;align-items:flex-end;gap:3px;margin:12px 0}
-.meter i{flex:1;background:var(--acc);border-radius:3px 3px 0 0;min-height:2px;transition:height .1s}
-.big{font:800 40px/1 "Sofia Sans Condensed",system-ui,sans-serif}
-.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.stat{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px}
-.stat b{display:block;font:800 28px/1.1 "Sofia Sans Condensed",system-ui,sans-serif}
-.stat span{font-size:13px;color:var(--soft)}
-.tag-good{color:var(--good);font-weight:600}.tag-warn{color:var(--warn);font-weight:600}.tag-bad{color:var(--bad);font-weight:600}
-.transcript{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:15px}
-.hide{display:none!important}
-.note{border-left:4px solid var(--acc);padding:8px 12px;background:var(--card);border-radius:0 10px 10px 0;margin:10px 0}
-.player{border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
-.stage{aspect-ratio:16/10;position:relative;background:light-dark(#fff3ee,#24150f)}
-.stage svg{position:absolute;inset:0;width:100%;height:100%}
-.cap{padding:14px 16px;font-size:18px;line-height:1.45;min-height:96px}
-.cap b{color:var(--acc)}
-.ctrl{display:flex;gap:8px;padding:0 12px 12px;align-items:center}
-.dots{display:flex;gap:5px;flex:1;justify-content:center}
-.dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}
-.dots i.on{background:var(--acc)}
-.micbtn{appearance:none;border:0;width:88px;height:88px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;margin:18px auto 22px;position:relative;cursor:pointer;--lv:0}
-.micbtn svg{width:38px;height:38px}
-.micbtn::before{content:"";position:absolute;inset:-6px;border-radius:50%;border:3px solid var(--acc);opacity:0;transform:scale(1);transition:transform .1s,opacity .2s}
-.micbtn.live{background:var(--ink);color:var(--bg)}
-.micbtn.live::before{opacity:.45;transform:scale(calc(1 + var(--lv) * .45))}
-.micbtn:disabled{opacity:.4;cursor:not-allowed}
-.miclabel{text-align:center;font-weight:600;margin:0 0 6px}
-.wave{height:56px;display:flex;align-items:center;justify-content:center;gap:3px;margin:6px 0 10px}
-.wave i{width:4px;border-radius:2px;background:var(--acc);height:4px;transition:height .08s}
-.interim{color:var(--soft)}
-@media (prefers-reduced-motion:reduce){.micbtn::before,.wave i{transition:none}}
-.scene-in{animation:pop .5s ease-out}
-@keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.scene-in{animation:none}.bar>i,.meter i{transition:none}}
-@media(min-width:760px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
-</style>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 
+<header class="top">
+  <div class="container">
+    <a class="brand" href="#home" data-go="home"><img src="logo.png" alt="Presidency University"><span class="lab">Interview Lab<small>MBA placement prep</small></span></a>
+    <nav class="nav" role="tablist" aria-label="Sections">
+      <button role="tab" data-v="home" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+      <button role="tab" data-v="learn" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg>Learn</button>
+      <button role="tab" data-v="mock" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Mock Room</button>
+    </nav>
+    <button class="who" id="whoBtn" title="Your details"><span class="av" id="whoAv">?</span><span class="nm" id="whoName">Add your details</span></button>
+  </div>
+</header>
+
 <!-- HOME -->
 <section class="view on" id="v-home" aria-label="Home">
-  <div class="hero"><div class="wrap">
-    <h1>Interview Lab</h1>
-    <p>14 days to walk into any interview ready. Learn in short nuggets, practise interviews by voice with Claude, and get clear feedback.</p>
+  <div class="hero"><div class="container">
+    <div>
+      <span class="eyebrow">Interview module · MBA</span>
+      <h1>Walk into any interview ready.</h1>
+      <p class="lead">Learn what happens before, during and after an interview through short videos. Then practise three real mock interviews by voice with Claude, and get a clear visual report after each one.</p>
+      <div class="ctaRow">
+        <button class="btn acc" data-go="learn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Start watching</button>
+        <button class="btn ghost" data-go="mock">Go to the Mock Room</button>
+      </div>
+    </div>
+    <div class="progCard">
+      <h3>Your progress</h3>
+      <div class="ringRow">
+        <div class="ring" id="homeRing"><b id="homeRingTxt">0/9</b></div>
+        <div><b style="font:600 17px Poppins">Videos watched</b><p style="color:#cdd6f2;margin:.2em 0 0;font-size:14.5px" id="homeRingSub">Before the interview set</p></div>
+      </div>
+      <div class="mockDots" id="homeMocks"></div>
+    </div>
   </div></div>
-  <div class="wrap">
-    <div class="card">
-      <div class="row" style="justify-content:space-between"><h3 style="margin:0" id="dayTitle">Day 1 of 14</h3><span class="pill acc" id="phasePill">Launch</span></div>
-      <p id="todayTask" style="margin-top:10px"></p>
-      <div class="bar" aria-hidden="true"><i id="progBar"></i></div>
-      <p class="soft" style="margin:.5em 0 0" id="progText"></p>
+
+  <div class="container">
+    <div class="section">
+      <h2>How the module works</h2>
+      <p class="soft">Three steps. Do them in order, at your own pace.</p>
+      <div class="grid g3" style="margin-top:28px">
+        <div class="card step"><span class="n">1</span><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></svg></div><h3>Watch the videos</h3><p class="soft">Short videos with your coach Siddhi, Pranav and Pragati. Each one ends with something you can do the same day.</p></div>
+        <div class="card step"><span class="n">2</span><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div><h3>Take 3 mock interviews</h3><p class="soft">Claude interviews you from your own resume and a real job description. You answer by speaking, like a real panel.</p></div>
+        <div class="card step"><span class="n">3</span><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5M4 19h16M8 15v-4M12 15V8M16 15v-6"/></svg></div><h3>Get your reports</h3><p class="soft">After each mock you download a visual report: your strengths first, then your next steps. The final report shows how far you came.</p></div>
+      </div>
     </div>
-    <div class="card">
-      <h3>Your details</h3>
-      <p class="soft">Saved only on this phone, and printed on your reports.</p>
-      <label for="stName">Full name</label><input id="stName" autocomplete="name">
-      <label for="stRoll">Roll number</label><input id="stRoll">
-      <label for="stSpec">Specialisation</label>
-      <select id="stSpec"><option value="">Choose</option><option>Finance</option><option>Business Analytics</option><option>Finance and Business Analytics</option></select>
+
+    <div class="section">
+      <div class="grid g2">
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg></div>
+          <h3>Use a laptop for the Mock Room</h3>
+          <p class="soft">A laptop with Google Chrome is easiest: big screen, easy copy and paste, and your report downloads straight away. Videos work on a phone too.</p>
+        </div>
+        <div class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.5-7-11a7 7 0 0 1 14 0c0 6.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></div>
+          <h3>Nervous about speaking English?</h3>
+          <p class="soft">That is normal, and this is the place to practise. Claude never judges your accent. It looks at whether your message is clear, and every report starts with what you did well.</p>
+        </div>
+      </div>
     </div>
-    <h2 style="margin-top:22px">The 14-day plan</h2>
-    <ul class="list" id="planList"></ul>
-    <div class="note">Spend about 45 minutes a day. Do the nugget first, then the task, then the Mock Room. Submit at the end of every phase.</div>
   </div>
 </section>
 
 <!-- LEARN -->
 <section class="view" id="v-learn" aria-label="Learn">
-  <div class="wrap">
-    <h1>Learn</h1>
-    <p>Ten nuggets of 2 to 3 minutes. Each shows a poor and a good example, then gives you a checklist and one task. New nuggets open as the plan reaches them.</p>
-    <div id="nuggetPlayerBox" class="hide">
-      <button class="btn ghost" id="backToList" style="margin-bottom:10px">Back to all nuggets</button>
-      <h2 id="ngTitle"></h2>
-      <div class="player">
-        <div class="stage" id="ngStage" aria-live="polite"></div>
-        <div class="cap" id="ngCap"></div>
-        <div class="ctrl">
-          <button class="btn ghost" id="ngPrev" aria-label="Previous scene">Back</button>
-          <div class="dots" id="ngDots"></div>
-          <button class="btn acc" id="ngPlay">Play</button>
-          <button class="btn ghost" id="ngNext" aria-label="Next scene">Next</button>
-        </div>
-      </div>
-      <div class="row" style="margin-top:8px"><label style="margin:0;font-weight:500"><input type="checkbox" id="ngVoice" style="width:auto;margin-right:6px" checked>Read aloud</label></div>
-      <div class="card" id="ngCheckBox"></div>
-      <div class="card" id="ngTaskBox"></div>
-      <button class="btn acc" id="ngDone" style="width:100%">Mark this nugget as done</button>
+  <div class="pageHead"><div class="container">
+    <span class="eyebrow">Learn</span>
+    <h1>The interview, step by step</h1>
+    <p>Watch in order. A video counts as watched once you have played most of it.</p>
+  </div></div>
+  <div class="container">
+    <div class="learnLayout">
+      <aside class="side" id="segList" aria-label="Sets"></aside>
+      <div id="segBody"></div>
     </div>
-    <ul class="list" id="nuggetList"></ul>
   </div>
 </section>
 
 <!-- MOCK ROOM -->
 <section class="view" id="v-mock" aria-label="Mock Room">
-  <div class="wrap">
-    <h1>Mock Room</h1>
-    <p>Your interviewer is Claude, a free AI app. It asks questions based on your own resume and job description, one at a time. You answer by voice with the microphone in the Claude app, and at the end Claude writes your report.</p>
+  <div class="pageHead"><div class="container" style="padding-bottom:64px">
+    <span class="eyebrow">Mock Room</span>
+    <h1>Three mock interviews with Claude</h1>
+    <p>One mock every second day works well. Each mock takes about 40 minutes: 20 to 30 minutes of questions, then your report.</p>
+  </div></div>
+  <div class="container">
+    <div class="mockPick" id="mockPick"></div>
 
-    <!-- step 1: set up -->
-    <div class="card" id="mStep0">
-      <h3>Step 1. Set up the Claude app (once)</h3>
-      <ol style="padding-left:20px;margin:0">
-        <li>Install the free <b>Claude</b> app from the Play Store or App Store and sign in.</li>
-        <li>Open a new chat. Next to the message box there is a <b>microphone</b> button. Tap it, speak, and your words appear as text.</li>
-        <li>Practise once: say <i>"Good morning, I am ready for my interview."</i> and check the words are right.</li>
-      </ol>
-      <p class="soft" style="margin-bottom:0">Sit in a quiet place. Speak clearly at a normal pace, as you would to a real panel.</p>
-    </div>
+    <div class="mockLayout">
+      <nav class="stepper" aria-label="Steps">
+        <a href="#ms1" id="sl1"><span>1</span>Get ready</a>
+        <a href="#ms2" id="sl2"><span>2</span>Resume and job</a>
+        <a href="#ms3" id="sl3"><span>3</span>Interview in Claude</a>
+        <a href="#ms4" id="sl4"><span>4</span>Make your report</a>
+      </nav>
+      <div>
+        <div class="card mstep" id="ms1">
+          <h3><span class="tag">Step 1</span>Get ready</h3>
+          <ul class="checks">
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 13l4 4L19 7"/></svg><span><b>Laptop and Chrome.</b> Open <a href="https://claude.ai" target="_blank" rel="noopener">claude.ai</a> and sign in to your free Claude account.</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 13l4 4L19 7"/></svg><span><b>A quiet room.</b> Fan off, door closed, phone on silent. Your voice should be loud and clear.</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 13l4 4L19 7"/></svg><span><b>Test the mic.</b> In Claude, click the <b>microphone</b> in the message box and say "Good morning, I am ready." Allow the microphone if Chrome asks.</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 13l4 4L19 7"/></svg><span><b>No mic button?</b> Click in the message box and press <kbd>Windows</kbd> + <kbd>H</kbd> on Windows, or press <kbd>fn</kbd> twice on a Mac, then speak.</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 13l4 4L19 7"/></svg><span><b>40 minutes, in one sitting.</b> Do not stop halfway, and do not look up answers. Treat it like the real day.</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 13l4 4L19 7"/></svg><span><b>Speak, never type.</b> Speak each answer, check the words quickly, then send. Do not fix grammar before sending. Mistakes are how you learn here.</span></li>
+          </ul>
+        </div>
 
-    <!-- step 2: setup -->
-    <div class="card" id="mStep1">
-      <h3>Step 2. Choose your mock and add your details</h3>
-      <label for="mType">Which mock is this?</label>
-      <select id="mType">
-        <option value="trial">Trial (3 questions, today in class)</option>
-        <option value="mock1">Mock 1, baseline (days 2 to 5)</option>
-        <option value="mock2">Mock 2 (days 6 to 9)</option>
-        <option value="final">Final mock (days 13 and 14, no retakes)</option>
-      </select>
-      <p class="note hide" id="finalNote">You have already saved a Final mock report on this phone. The Final mock allows no retakes.</p>
-      <label for="resume">Your resume or AI-safe profile (paste text)</label>
-      <textarea id="resume" placeholder="Paste your resume text here. Remove phone number, email, address and any ID numbers first."></textarea>
-      <label for="jd">Job description (paste text)</label>
-      <textarea id="jd" placeholder="Paste one real job description you are targeting."></textarea>
-    </div>
+        <div class="card mstep" id="ms2">
+          <h3><span class="tag">Step 2</span>Your resume and the job</h3>
+          <p class="soft" id="jdAdvice"></p>
+          <div class="grid g2" style="gap:18px">
+            <div><label for="resume">Your resume (paste the text)</label><textarea id="resume" placeholder="Paste your resume text here. Remove your phone number, email, address and any ID numbers first."></textarea></div>
+            <div><label for="jd">Job description (paste the text)</label><textarea id="jd" placeholder="Paste one real job description you want to apply for."></textarea></div>
+          </div>
+          <label id="jdChangeRow" class="hide" style="font-weight:500"><input type="checkbox" id="jdChanged" style="width:auto;margin-right:8px">I am using a different resume and job description for this mock</label>
+          <div id="earlierBox" class="note blue hide"></div>
+        </div>
 
-    <!-- step 3: interview -->
-    <div class="card" id="mStep2">
-      <h3>Step 3. Take the interview in Claude</h3>
-      <ol style="padding-left:20px;margin:0">
-        <li>Tap <b>Copy interview prompt</b>, then <b>Open Claude</b>.</li>
-        <li>Paste the prompt into a new chat and send it. Claude asks Question 1.</li>
-        <li>Tap the <b>microphone</b>, speak your answer, then send it. Do not type or polish your answers: speak them as you would in a real interview.</li>
-        <li>Keep going until Claude writes your <b>INTERVIEW LAB REPORT</b>.</li>
-      </ol>
-      <div class="row" style="margin-top:12px"><button class="btn acc" id="copyIPrompt">Copy interview prompt</button><a class="btn" id="openAI" href="https://claude.ai/new" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Open Claude</a></div>
-      <p id="copyIMsg" class="soft" aria-live="polite"></p>
-    </div>
+        <div class="card mstep" id="ms3">
+          <h3><span class="tag">Step 3</span>The interview in Claude</h3>
+          <ol style="padding-left:20px;margin:4px 0 0">
+            <li>Click <b>Copy interview prompt</b>, then <b>Open Claude</b>. Paste it into a new chat and send it.<span id="uploadHint" class="hide"> <b>If this laptop does not have your earlier results</b>, also attach your earlier report PDF(s) to that same message.</span></li>
+            <li>Claude welcomes you and shows 5 ways your resume matches the job. This part is not timed.</li>
+            <li>Start the timer below, then say <b>"Ready"</b>. Claude asks Question 1.</li>
+            <li>Answer every question by speaking. Claude gives no tips during the interview. Your feedback comes in the report.</li>
+            <li>When Claude says the interview has ended, stop the timer. Claude then writes your result in a box.</li>
+          </ol>
+          <div class="row" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:16px">
+            <button class="btn acc" id="copyPrompt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy interview prompt</button>
+            <a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">Open Claude</a>
+          </div>
+          <p class="status" id="copyMsg" aria-live="polite"></p>
+          <div class="timer">
+            <span class="t" id="tDisp">00:00</span>
+            <button class="btn acc sm" id="tStart">Start timer</button>
+            <button class="btn ghost sm" id="tStop" disabled>Stop timer</button>
+            <span style="font-size:14px;color:#cdd6f2" id="tNote">Start when you say "Ready". Aim for 20 to 30 minutes.</span>
+          </div>
+        </div>
 
-    <!-- step 4: report -->
-    <div class="card" id="mReport">
-      <h3>Step 4. Save your report</h3>
-      <p>In Claude, copy the whole last message that starts with <b>INTERVIEW LAB REPORT</b> and paste it below.</p>
-      <textarea id="reportPaste" placeholder="INTERVIEW LAB REPORT&#10;Mock: ..."></textarea>
-      <button class="btn acc" id="saveReport" style="margin-top:10px">Save my report</button>
-      <p id="saveMsg" class="soft" aria-live="polite"></p>
-      <div id="repActions" class="hide">
-        <div class="row"><button class="btn" id="dlReport">Download report</button><button class="btn ghost" id="copyReport">Copy report</button></div>
-        <p id="dlMsg" class="soft" aria-live="polite"></p>
-        <p>For Mock 1, Mock 2 and the Final mock, also use Claude's <b>Share</b> option on the chat to copy a link to it. Submit the report and the chat link in the Submit tab.</p>
-        <button class="btn ghost" id="newMock" style="width:100%">Start a new mock</button>
+        <div class="card mstep" id="ms4">
+          <h3><span class="tag">Step 4</span>Make your report</h3>
+          <p>In Claude, click <b>Copy</b> on the box at the end (it starts with <code>{"lab"</code>) and paste it here. If Claude shows it in a side panel instead, click Copy there.</p>
+          <textarea id="resultPaste" placeholder='{"lab": "IL1", "mock": 1, ...}' style="min-height:130px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px"></textarea>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px">
+            <button class="btn acc" id="makeReport">Make my report</button>
+            <button class="btn hide" id="dlReport"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Download PDF</button>
+          </div>
+          <p class="status" id="repMsg" aria-live="polite"></p>
+          <div class="previewWrap hide" id="previewWrap"><div class="previewInner" id="previewInner"></div></div>
+        </div>
       </div>
     </div>
   </div>
 </section>
 
-<!-- SUBMIT -->
-<section class="view" id="v-submit" aria-label="Submit">
-  <div class="wrap">
-    <h1>Submit</h1>
-    <p>Everything you submit goes to your trainer through one form. Submit at the end of each phase.</p>
-    <div class="card" id="formBox"></div>
-    <table>
-      <thead><tr><th>Phase</th><th>Submit</th><th class="n">By</th></tr></thead>
-      <tbody id="subTable"></tbody>
-    </table>
-    <div class="note">For each mock, paste your Claude report and your Claude chat link (from Claude's Share option) in the form. Screenshots: upload to your own Google Drive, set sharing to "Anyone with the link can view", and paste that link.</div>
+<footer class="foot"><div class="container"><span>Interview Lab · Presidency University · MBA placement preparation</span><span>Your resume and answers stay on your own device and in your own Claude chat.</span></div></footer>
+
+<!-- details modal -->
+<div class="modal hide" id="detailsModal" role="dialog" aria-modal="true" aria-labelledby="dmTitle">
+  <div class="modalBox formBox">
+    <h2 id="dmTitle">Your details</h2>
+    <p class="soft" style="margin:0">Your trainer uses these to see which videos you have watched. They are printed on your reports.</p>
+    <label for="stName">Full name (as in college records)</label><input id="stName" autocomplete="name">
+    <label for="stRoll">Roll number</label><input id="stRoll" autocomplete="off">
+    <label for="stSpec">Specialisation</label>
+    <select id="stSpec"><option value="">Choose</option><option>Finance</option><option>Business Analytics</option><option>Finance and Business Analytics</option></select>
+    <p class="err" id="dmErr" aria-live="polite"></p>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:8px"><button class="btn ghost" id="dmCancel">Cancel</button><button class="btn acc" id="dmSave">Save</button></div>
   </div>
-</section>
+</div>
 
-<!-- MARKS -->
-<section class="view" id="v-marks" aria-label="Marks">
-  <div class="wrap">
-    <h1>Marks</h1>
-    <p>This module is worth 40 marks. The biggest share is your final mock and how much you improve, so a weak start can still end well.</p>
-    <table><thead><tr><th>Component</th><th class="n">Marks</th></tr></thead><tbody id="marksTable"></tbody></table>
-    <h2 style="margin-top:24px">How answers are judged</h2>
-    <p>Every mock and trio round uses these seven points, scored 1 to 5.</p>
-    <ul class="list" id="rubricList"></ul>
-    <div class="note">Your own AI app's scores are for practice only. Your marks come from your actual answers, transcripts and measurements.</div>
+<!-- player modal -->
+<div class="modal hide" id="playerModal" role="dialog" aria-modal="true" aria-labelledby="pmTitle">
+  <div class="modalBox">
+    <video id="pmVideo" controls playsinline preload="metadata"></video>
+    <div class="modalBar">
+      <div><span class="pill acc" id="pmKicker"></span><h3 id="pmTitle" style="margin-top:6px"></h3><p class="soft" id="pmDesc" style="margin:4px 0 0;max-width:640px"></p></div>
+      <div style="display:flex;gap:10px;align-items:center"><span class="pill" id="pmStatus"></span><button class="btn ghost sm" id="pmNext">Next video</button><button class="btn sm" id="pmClose">Close</button></div>
+    </div>
   </div>
-</section>
+</div>
 
-<nav class="tabs" role="tablist" aria-label="Sections">
-  <button class="tab" role="tab" aria-selected="true" data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
-  <button class="tab" role="tab" aria-selected="false" data-v="learn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="13" rx="2"/><path d="M10 9l5 2.5-5 2.5z" fill="currentColor"/></svg>Learn</button>
-  <button class="tab" role="tab" aria-selected="false" data-v="mock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Mock Room</button>
-  <button class="tab" role="tab" aria-selected="false" data-v="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Submit</button>
-  <button class="tab" role="tab" aria-selected="false" data-v="marks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 7h11M8 12h11M8 17h11M4 7h.01M4 12h.01M4 17h.01"/></svg>Marks</button>
-</nav>
+<div id="reportStage" aria-hidden="true" style="position:fixed;left:-99999px;top:0"></div>
 
-<script src="nuggets.js"></script>
-<script src="app.js"></script>
+<script src="lib/html2canvas.min.js"></script>
+<script src="lib/jspdf.umd.min.js"></script>
+<script src="config.js?v=2"></script>
+<script src="prompts.js?v=2"></script>
+<script src="report.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

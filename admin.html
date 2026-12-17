@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Interview Lab · Trainer view</title>
+<link rel="icon" href="data:,">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=2">
+<style>
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px;background:#fff}
+.tbl th{position:sticky;top:0;background:var(--navy);color:#fff;text-align:left;padding:9px 8px;font-weight:600;white-space:nowrap;cursor:pointer}
+.tbl td{padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl tr:hover td{background:#f7f9fd}
+.c{text-align:center}
+.ok{color:#fff;background:var(--good);border-radius:6px;padding:2px 7px;font-weight:700}
+.part{color:var(--amber);font-weight:700}
+.no{color:#b9c1d4}
+.kpi b{display:block;font:700 30px Poppins;color:var(--navy)}
+.kpi span{color:var(--soft);font-size:14px}
+.vb{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:14px}
+.vb .l{width:120px}.vb .tr{flex:1;height:12px;background:var(--line);border-radius:6px;overflow:hidden}.vb .tr i{display:block;height:100%;background:var(--orange)}
+.vb .v{width:60px;text-align:right;font-weight:600}
+.scroll{overflow:auto;border:1px solid var(--line);border-radius:14px;max-height:70vh}
+</style>
+</head>
+<body>
+<header class="top"><div class="container"><a class="brand" href="./"><img src="logo.png" alt="Presidency University"><span class="lab">Interview Lab<small>Trainer view</small></span></a></div></header>
+<div class="container" style="padding-top:28px;padding-bottom:60px">
+  <div class="card" id="keyBox" style="max-width:520px">
+    <h2>Trainer view</h2>
+    <p class="soft">Enter the secret word you set in the tracker script.</p>
+    <label for="key">Secret word</label><input id="key" type="password" autocomplete="off">
+    <div style="margin-top:14px"><button class="btn acc" id="load">Show progress</button></div>
+    <p class="err" id="err"></p>
+  </div>
+  <div id="out" class="hide">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+      <div><h1 style="margin:0">Class progress</h1><p class="soft" id="asof" style="margin:4px 0 0"></p></div>
+      <div style="display:flex;gap:10px"><input id="q" placeholder="Search name or roll" style="width:240px"><button class="btn ghost" id="refresh">Refresh</button><button class="btn" id="csv">Download CSV</button></div>
+    </div>
+    <div class="grid g4" style="margin-top:20px" id="kpis"></div>
+    <div class="grid g2" style="margin-top:20px">
+      <div class="card"><h3>Students who watched each video</h3><div id="vbars"></div></div>
+      <div class="card"><h3>Mocks finished</h3><div id="mbars"></div><p class="soft" style="font-size:13.5px;margin-top:12px">A video counts as watched at 85% played. Scores are Claude's practice scores out of 35. "Typed" counts answers Claude thought were typed rather than spoken.</p></div>
+    </div>
+    <h2 style="margin-top:28px">Every student</h2>
+    <div class="scroll"><table class="tbl" id="tbl"></table></div>
+  </div>
+</div>
+<script src="config.js?v=2"></script>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let D=null, sortCol=1, sortDir=1;
+$("key").value=localStorage.getItem("il_admin_key")||"";
+async function load(){
+  const k=$("key").value.trim(); if(!k){$("err").textContent="Enter the secret word.";return;}
+  if(!CONFIG.trackUrl){$("err").textContent="Tracking is not connected yet: the tracker web app URL is missing in config.js.";return;}
+  $("err").textContent="Loading...";
+  try{
+    const r=await fetch(CONFIG.trackUrl+"?key="+encodeURIComponent(k)); const j=await r.json();
+    if(j.error){$("err").textContent="That secret word is not right.";return;}
+    localStorage.setItem("il_admin_key",k); D=j; $("err").textContent=""; $("keyBox").classList.add("hide"); $("out").classList.remove("hide"); draw();
+  }catch(e){$("err").textContent="Could not load the data. Check your internet and try again.";}
+}
+function draw(){
+  const h=D.head, rows=D.rows.filter(r=>r[0]);
+  const vi=h.map((x,i)=>/^Video .* %$/.test(x)?i:-1).filter(i=>i>=0);
+  const wi=h.indexOf("Videos watched"), m=[1,2,3].map(n=>h.indexOf("Mock "+n+" score"));
+  $("asof").textContent="Updated "+new Date(D.at).toLocaleString("en-IN")+" · "+rows.length+" students";
+  const allV=rows.filter(r=>Number(r[wi])>=vi.length).length;
+  const avg=rows.length?(rows.reduce((a,r)=>a+(Number(r[wi])||0),0)/rows.length).toFixed(1):0;
+  $("kpis").innerHTML=[["Students signed in",rows.length],["Average videos watched",avg+" / "+vi.length],["Watched all videos",allV],["Finished all 3 mocks",rows.filter(r=>m.every(i=>r[i]!=="")).length]].map(([l,v])=>`<div class="card kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+  $("vbars").innerHTML=vi.map(i=>{const n=rows.filter(r=>Number(r[i])>=85).length;return `<div class="vb"><span class="l">${esc(h[i].replace(" %",""))}</span><span class="tr"><i style="width:${rows.length?n/rows.length*100:0}%"></i></span><span class="v">${n}/${rows.length}</span></div>`}).join("");
+  $("mbars").innerHTML=m.map((i,k)=>{const done=rows.filter(r=>r[i]!=="");const av=done.length?(done.reduce((a,r)=>a+Number(r[i]),0)/done.length).toFixed(1):"-";return `<div class="vb"><span class="l">Mock ${k+1}</span><span class="tr"><i style="width:${rows.length?done.length/rows.length*100:0}%"></i></span><span class="v">${done.length}/${rows.length}</span></div><p class="soft" style="margin:-2px 0 8px 130px;font-size:13px">Average score ${av}</p>`}).join("");
+  const q=$("q").value.trim().toLowerCase();
+  let list=rows.filter(r=>!q||String(r[0]).toLowerCase().includes(q)||String(r[1]).toLowerCase().includes(q));
+  list.sort((a,b)=>{const x=a[sortCol],y=b[sortCol];return (typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y)))*sortDir});
+  const show=h.map((x,i)=>i).filter(i=>i!==3);
+  const cell=(r,i)=>{const v=r[i];
+    if(vi.includes(i)){const n=Number(v)||0;return `<td class="c">${n>=85?'<span class="ok">&#10003;</span>':n>0?`<span class="part">${n}%</span>`:'<span class="no">-</span>'}</td>`}
+    if(i===4)return `<td>${v?esc(new Date(v).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})):""}</td>`;
+    return `<td${typeof v==="number"?' class="c"':""}>${esc(v)}</td>`};
+  $("tbl").innerHTML=`<tr>${show.map(i=>`<th data-i="${i}">${esc(h[i].replace(" %",""))}${sortCol===i?(sortDir>0?" &#9650;":" &#9660;"):""}</th>`).join("")}</tr>`+list.map(r=>`<tr>${show.map(i=>cell(r,i)).join("")}</tr>`).join("");
+  $("tbl").querySelectorAll("th").forEach(t=>t.onclick=()=>{const i=Number(t.dataset.i);sortDir=sortCol===i?-sortDir:1;sortCol=i;draw();});
+}
+$("load").onclick=load; $("refresh").onclick=load; $("q").oninput=()=>D&&draw();
+$("key").addEventListener("keydown",e=>{if(e.key==="Enter")load();});
+$("csv").onclick=()=>{const rows=[D.head].concat(D.rows);const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="interview-lab-progress.csv";a.click();};
+if($("key").value&&CONFIG.trackUrl)load();
+})();
+</script>
+</body>
+</html>
