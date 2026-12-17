@@ -136,7 +136,13 @@ function showPicker() {
   $("stRoll").readOnly = on; $("rollAuto").classList.toggle("hide", !on);
   if (on) fillPick();
 }
+const TRIAL = /trial/i.test(location.search + location.hash);
+function addSecOption(v) { const sel = $("stSec"); if (v && ![...sel.options].some(o => o.value === v)) { const o = document.createElement("option"); o.value = o.textContent = v; sel.appendChild(o); } }
+function syncSections() { // extra sections from the Roster tab; test sections only on the trainer's ?trial link
+  if (ROSTER) Object.keys(ROSTER).forEach(k => { if (TRIAL || !/test/i.test(k)) addSecOption(k); });
+}
 function fillPick() {
+  syncSections();
   const sel = $("stPick"), sec = $("stSec").value, keep = $("stRoll").value;
   sel.innerHTML = "";
   const opt = (v, t, dis) => { const o = document.createElement("option"); o.value = v; o.textContent = t; o.disabled = !!dis; sel.appendChild(o); return o; };
@@ -168,7 +174,7 @@ function setMode(m) {
 }
 function openAuth(mode) {
   const st = LS.get("student", null);
-  if (mode === "account") { $("stName").value = st.name; $("stRoll").value = st.roll; $("stSpec").value = st.spec; $("stSec").value = st.sec || ""; }
+  if (mode === "account") { $("stName").value = st.name; $("stRoll").value = st.roll; $("stSpec").value = st.spec; addSecOption(st.sec); $("stSec").value = st.sec || ""; }
   else { $("stName").value = ""; $("stRoll").value = ""; $("stSpec").value = ""; $("stSec").value = ""; }
   setMode(mode);
   $("detailsModal").classList.remove("hide");
