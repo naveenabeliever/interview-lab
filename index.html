@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 
@@ -182,7 +182,7 @@
     <select id="stSpec"><option value="">Choose</option><option>Finance</option><option>Business Analytics</option><option>Finance and Business Analytics</option></select></div>
     <div id="fPw"><label for="stPw">Password <span class="soft" id="pwHint" style="font-weight:400">(at least 6 characters)</span></label><div class="pwRow"><input id="stPw" type="password" autocomplete="off"><button type="button" class="eye" id="pwEye" aria-label="Show password">Show</button></div></div>
     <div id="fPw2"><label for="stPw2">Re-enter password</label><input id="stPw2" type="password" autocomplete="off"></div>
-    <label id="fTick" class="tick"><input type="checkbox" id="stTick"> I will remember my password, and my details above are correct. I know I cannot change them later.</label>
+    <label id="fTick" class="agree"><input type="checkbox" id="stTick"> I will remember my password, and my details above are correct. I know I cannot change them later.</label>
     <div class="dmNote lock hide" id="dmLocked">&#128274; <b>Your details are locked.</b> If something is wrong, or you forget your password, please tell your trainer.</div>
     <p class="err" id="dmErr" aria-live="polite"></p>
     <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:8px"><button class="btn ghost hide" id="dmCancel">Close</button><button class="btn ghost hide" id="dmLogout">Log out</button><button class="btn acc" id="dmSave">Log in</button></div>
@@ -206,7 +206,7 @@
 <script src="lib/jspdf.umd.min.js"></script>
 <script src="config.js?v=3"></script>
 <script src="prompts.js?v=2"></script>
-<script src="report.js?v=2"></script>
-<script src="app.js?v=10"></script>
+<script src="report.js?v=3"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

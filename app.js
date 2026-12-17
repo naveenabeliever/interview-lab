@@ -397,7 +397,7 @@ $("makeReport").onclick = () => needDetails(async () => {
   }
   const st = LS.get("student", {}), res = LS.get("results", {}), t = LS.get("timer", {})[r.mock];
   const info = { name: st.name, roll: st.roll, spec: st.spec, date: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }), time: t ? `${Math.round(t.secs / 60)} min` : "" };
-  if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  await window.reportFontsReady();
   const stage = $("reportStage");
   const local = {}; if (r.mock === 3) { if (res[1]) local[1] = res[1]; if (res[2]) local[2] = res[2]; }
   window.renderReport(r, info, local, stage);

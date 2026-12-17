@@ -25,6 +25,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&a
 const num = (v, d = 0) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
 const clampS = v => Math.max(1, Math.min(5, Math.round(num(v, 1))));
 const arr = v => Array.isArray(v) ? v : [];
+const tx = v => `<span class="tx">${esc(v)}</span>`;
 const str = v => (v == null ? "" : String(v)).trim();
 
 function level(total) {
@@ -95,32 +96,32 @@ const CSS = `
 .rp .rwho div{padding:8px 12px;border-right:1px solid #e3e7f0;font-size:10px;color:#55607a;line-height:1.25;flex:1}
 .rp .rwho div:last-child{border:0}
 .rp .rwho b{display:block;font-size:11.5px;color:#0d1530;font-weight:600;max-height:29px;overflow:hidden;word-break:break-word}
-.rp .body{padding:16px 34px 0;font-size:calc(12.5px*var(--fs));line-height:1.42}
-.rp .ptitle{display:flex;align-items:center;gap:10px;margin-bottom:11px}
+.rp .body{padding:calc(14px*var(--fs)) 34px 0;font-size:calc(12.5px*var(--fs));line-height:1.42}
+.rp .ptitle{display:flex;align-items:center;gap:10px;margin-bottom:calc(10px*var(--fs))}
 .rp .ptitle .chip{background:#e3b04b;color:#14295e;font:700 11px Inter;letter-spacing:.1em;text-transform:uppercase;padding:5px 10px;border-radius:6px}
 .rp .ptitle h2{font:700 calc(23px*var(--fs)) Poppins,Arial;margin:0;color:#14295e}
-.rp h4{font:600 calc(14px*var(--fs)) Poppins,Arial;color:#14295e;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.rp h4{font:600 calc(14px*var(--fs)) Poppins,Arial;color:#14295e;margin:0 0 calc(7px*var(--fs));display:flex;align-items:center;gap:8px}
 .rp h4 i{width:6px;height:16px;border-radius:3px;background:#e3b04b;display:inline-block}
-.rp .box{border:1px solid #e3e7f0;border-radius:12px;padding:11px 14px;margin-bottom:10px}
+.rp .box{border:1px solid #e3e7f0;border-radius:12px;padding:calc(10px*var(--fs)) 14px;margin-bottom:calc(9px*var(--fs))}
 .rp .row{display:flex;gap:14px}
 .rp .row>*{flex:1}
 .rp .badge{display:flex;gap:16px;align-items:center}
 .rp .badge canvas{flex:none}
 .rp .lvl{font:700 calc(19px*var(--fs)) Poppins,Arial}
-.rp .sbar{display:flex;align-items:center;gap:8px;margin:5px 0}
+.rp .sbar{display:flex;align-items:center;gap:8px;margin:calc(3px*var(--fs)) 0}
 .rp .sbar .l{width:150px;font-size:calc(11.5px*var(--fs));color:#33405e}
-.rp .sbar .tr{flex:1;height:14px;background:#eef1f7;border-radius:7px;overflow:hidden}
+.rp .sbar .tr{flex:1;height:calc(13px*var(--fs));background:#eef1f7;border-radius:7px;overflow:hidden}
 .rp .sbar .tr i{display:block;height:100%;border-radius:7px}
 .rp .sbar .v{width:30px;text-align:right;font-weight:700;font-size:12px}
-.rp .tick{display:flex;gap:9px;align-items:flex-start;margin:5px 0}
+.rp .tick{display:flex;gap:9px;align-items:flex-start;margin:calc(4px*var(--fs)) 0}
 .rp .tick .c{flex:none;width:18px;height:18px;border-radius:50%;background:#12805c;color:#fff;font:700 11px/18px Inter;text-align:center;margin-top:1px}
-.rp .quote{background:#f6f8fc;border-left:4px solid #e3b04b;border-radius:0 10px 10px 0;padding:9px 12px;margin-bottom:8px}
+.rp .quote{background:#f6f8fc;border-left:4px solid #e3b04b;border-radius:0 10px 10px 0;padding:calc(7px*var(--fs)) 12px;margin-bottom:calc(7px*var(--fs))}
 .rp .quote .q{font-size:calc(10.5px*var(--fs));font-weight:700;color:#9a6c10;text-transform:uppercase;letter-spacing:.06em}
 .rp .quote p{margin:3px 0;font-style:italic;color:#1c2846}
 .rp .quote small{color:#12805c;font-weight:600;font-size:calc(11px*var(--fs))}
-.rp .tags span{display:inline-block;background:#e6f5ee;color:#12805c;font-weight:700;font-size:calc(11.5px*var(--fs));padding:5px 11px;border-radius:999px;margin:0 6px 6px 0}
+.rp .tags span{display:inline-block;background:#e6f5ee;color:#12805c;font-weight:700;font-size:calc(11.5px*var(--fs));padding:calc(4px*var(--fs)) 11px;border-radius:999px;margin:0 6px calc(5px*var(--fs)) 0}
 .rp .ft{position:absolute;left:0;right:0;bottom:0;height:34px;border-top:1px solid #e3e7f0;display:flex;justify-content:space-between;align-items:center;padding:0 34px;font-size:9.5px;color:#7a849c}
-.rp .lift{display:flex;gap:12px;align-items:flex-start;background:#fdf6e6;border:1px solid #eedcae;border-radius:10px;padding:8px 11px;margin-bottom:6px}
+.rp .lift{display:flex;gap:12px;align-items:flex-start;background:#fdf6e6;border:1px solid #eedcae;border-radius:10px;padding:calc(7px*var(--fs)) 11px;margin-bottom:calc(6px*var(--fs))}
 .rp .lift .s{flex:none;width:40px;height:40px;border-radius:10px;background:#e3b04b;color:#14295e;font:700 15px/40px Poppins;text-align:center}
 .rp .lift b{display:block;color:#14295e}
 .rp table{width:100%;border-collapse:collapse;font-size:calc(11.5px*var(--fs))}
@@ -128,7 +129,7 @@ const CSS = `
 .rp td{padding:6px 9px;border-bottom:1px solid #e9edf5;vertical-align:top}
 .rp td.said{color:#8a5a00}
 .rp td.better{color:#0f6b4b;font-weight:600}
-.rp .lens{display:flex;align-items:flex-end;gap:3px;height:82px;position:relative;padding-top:4px;border-bottom:1.5px solid #c9d1e4}
+.rp .lens{display:flex;align-items:flex-end;gap:3px;height:calc(82px*var(--fs));position:relative;padding-top:4px;border-bottom:1.5px solid #c9d1e4}
 .rp .lens .band{position:absolute;left:0;right:0;background:#e6f5ee;border-top:1px dashed #7cc4a6;border-bottom:1px dashed #7cc4a6}
 .rp .lens i{flex:1;border-radius:3px 3px 0 0;position:relative;z-index:1;min-height:2px}
 .rp .lensn{display:flex;gap:3px;margin-top:3px}
@@ -141,14 +142,14 @@ const CSS = `
 .rp .fill .tr{flex:1;height:10px;background:#eef1f7;border-radius:5px;overflow:hidden}
 .rp .fill .tr i{display:block;height:100%;background:#e3b04b;border-radius:5px}
 .rp .fill .v{width:22px;text-align:right;font-weight:700}
-.rp .tip{background:#eaf0ff;border-radius:10px;padding:7px 11px;margin-bottom:6px}
+.rp .tip{background:#eaf0ff;border-radius:10px;padding:calc(6px*var(--fs)) 11px;margin-bottom:calc(6px*var(--fs))}
 .rp .tip b{color:#1b3270;display:block;font-size:calc(12px*var(--fs))}
-.rp .chk{display:flex;gap:9px;align-items:flex-start;margin:5px 0}
+.rp .chk{display:flex;gap:9px;align-items:flex-start;margin:calc(4px*var(--fs)) 0}
 .rp .chk i{flex:none;width:15px;height:15px;border:2px solid #1b3270;border-radius:4px;margin-top:2px}
-.rp .rew{background:#f0faf5;border:1px solid #bfe3d2;border-radius:10px;padding:10px 13px}
+.rp .rew{background:#f0faf5;border:1px solid #bfe3d2;border-radius:10px;padding:calc(9px*var(--fs)) 13px}
 .rp .rew .q{font-weight:700;color:#0f6b4b;font-size:calc(11px*var(--fs));text-transform:uppercase;letter-spacing:.05em}
 .rp .rew p{margin:4px 0 0;color:#173a2c}
-.rp .cheer{background:#14295e;color:#fff;border-radius:12px;padding:12px 16px;font:500 calc(13px*var(--fs)) Poppins,Arial;display:flex;gap:12px;align-items:center}
+.rp .cheer{background:#14295e;color:#fff;border-radius:12px;padding:calc(11px*var(--fs)) 16px;font:500 calc(13px*var(--fs)) Poppins,Arial;display:flex;gap:12px;align-items:center}
 .rp .cheer b{color:#e3b04b;font-size:22px;line-height:1}
 .rp .grp{display:flex;align-items:flex-end;gap:8px;height:120px;border-bottom:1.5px solid #c9d1e4;padding:0 6px}
 .rp .grp .g{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:3px;height:100%}
@@ -244,12 +245,12 @@ function fillers(r) {
 }
 function langTable(r) {
   if (!r.language.length) return `<p class="muted">Your English was clear in this mock. No repeated patterns to fix.</p>`;
-  return `<table><tr><th style="width:50%">You said</th><th>Say it like this</th></tr>${r.language.map(x => `<tr><td class="said">"${esc(x.said)}"</td><td class="better">${esc(x.better)}</td></tr>`).join("")}</table>`;
+  return `<table><tr><th style="width:50%">You said</th><th>Say it like this</th></tr>${r.language.map(x => `<tr><td class="said">"${tx(x.said)}"</td><td class="better">${tx(x.better)}</td></tr>`).join("")}</table>`;
 }
-function tipsHtml(r) { return r.tips.map(t => `<div class="tip"><b>${esc(t.title)}</b>${esc(t.text)}</div>`).join(""); }
+function tipsHtml(r) { return r.tips.map(t => `<div class="tip"><b>${esc(t.title)}</b>${tx(t.text)}</div>`).join(""); }
 function liftsHtml(r) {
   const l = r.lifts.length ? r.lifts : AREAS.map(([k]) => ({ area: k, fix: "" })).sort((a, b) => r.scores[a.area][0] - r.scores[b.area][0]).slice(0, 2);
-  return l.map(x => `<div class="lift"><span class="s">${r.scores[x.area][0]}/5</span><div><b>${esc(AREA[x.area])}</b>${esc(x.fix || r.scores[x.area][1])}</div></div>`).join("");
+  return l.map(x => `<div class="lift"><span class="s">${r.scores[x.area][0]}/5</span><div><b>${esc(AREA[x.area])}</b>${tx(x.fix || r.scores[x.area][1])}</div></div>`).join("");
 }
 
 /* ---------- pages ---------- */
@@ -261,11 +262,11 @@ function page1(r, st, pages) {
     <div class="box" style="flex:0 0 250px"><h4><i></i>Your score</h4><div class="badge">${ringCanvas(r.total, lc)}<div><div class="lvl" style="color:${lc}">${esc(lv)}</div><div class="muted">Building · Getting there · Strong · Interview-ready</div></div></div></div>
     <div class="box"><h4><i></i>Your 8 areas</h4>${scoreBars(r)}</div>
   </div>
-  <div class="box"><h4><i></i>You match this job</h4>${r.match.map(m => `<div class="tick"><span class="c">&#10003;</span><span>${esc(m)}</span></div>`).join("")}</div>
-  <div class="box"><h4><i></i>Your best moments</h4>${r.best.map(b => `<div class="quote"><span class="q">${esc(b.q)}</span><p>"${esc(b.quote)}"</p><small>${esc(b.why)}</small></div>`).join("")}</div>
+  <div class="box"><h4><i></i>You match this job</h4>${r.match.map(m => `<div class="tick"><span class="c">&#10003;</span><span>${tx(m)}</span></div>`).join("")}</div>
+  <div class="box"><h4><i></i>Your best moments</h4>${r.best.map(b => `<div class="quote"><span class="q">${esc(b.q)}</span><p>"${tx(b.quote)}"</p><small>${tx(b.why)}</small></div>`).join("")}</div>
   <div class="row">
     <div class="box"><h4><i></i>Strengths we saw</h4><div class="tags">${r.tags.map(t => `<span>${esc(t)}</span>`).join("")}</div></div>
-    <div class="box"><h4><i></i>Why each score</h4><div class="muted" style="font-size:calc(10.5px*var(--fs));line-height:1.35">${AREAS.filter(([k]) => r.scores[k][0] >= 3).slice(0, 4).map(([k, l]) => `<b style="color:#0d1530">${esc(l)}:</b> ${esc(r.scores[k][1])}`).join("<br>")}</div></div>
+    <div class="box"><h4><i></i>Why each score</h4><div class="muted" style="font-size:calc(10.5px*var(--fs));line-height:1.35">${AREAS.filter(([k]) => r.scores[k][0] >= 3).slice(0, 4).map(([k, l]) => `<b style="color:#0d1530">${esc(l)}:</b> ${tx(r.scores[k][1])}`).join("<br>")}</div></div>
   </div>
   </div>${footer(1, pages, r)}</div>`;
 }
@@ -280,13 +281,13 @@ function page2(r, st, pages) {
   <div class="box"><h4><i></i>Your answers at a glance: length and focus</h4>${lengths(r)}${lenSummary(r)}</div>
   <div class="row">
     <div class="box" style="flex:1.1"><h4><i></i>Language: small fixes, big difference</h4>${langTable(r)}</div>
-    <div class="box"><h4><i></i>A stronger answer</h4><div class="rew"><span class="q">${esc(r.rewrite && r.rewrite.q)}</span><p>${esc(r.rewrite && r.rewrite.better)}</p></div></div>
+    <div class="box"><h4><i></i>A stronger answer</h4><div class="rew"><span class="q">${esc(r.rewrite && r.rewrite.q)}</span><p>${tx(r.rewrite && r.rewrite.better)}</p></div></div>
   </div>
   <div class="row">
     <div class="box" style="flex:1.2"><h4><i></i>Real workplace tips</h4>${tipsHtml(r)}</div>
-    <div class="box"><h4><i></i>Practise before ${next}</h4>${r.practise.map(p => `<div class="chk"><i></i><span>${esc(p)}</span></div>`).join("")}</div>
+    <div class="box"><h4><i></i>Practise before ${next}</h4>${r.practise.map(p => `<div class="chk"><i></i><span>${tx(p)}</span></div>`).join("")}</div>
   </div>
-  <div class="cheer"><b>&#9733;</b><span>${esc(r.cheer)}</span></div>
+  <div class="cheer"><b>&#9733;</b><span>${tx(r.cheer)}</span></div>
   </div>${footer(2, pages, r)}</div>`;
 }
 
@@ -320,7 +321,7 @@ function f1(r, st, h) {
   </div>
   <div class="box"><h4><i></i>Your 8 areas in each mock</h4><div class="grp" style="margin-top:16px">${grp}</div><div class="grpn">${AREAS.map(([, l]) => `<span>${esc(l)}</span>`).join("")}</div>
   <div class="legend"><span><i style="background:${cols[0]}"></i>Mock 1</span><span><i style="background:${cols[1]}"></i>Mock 2</span><span><i style="background:${cols[2]}"></i>Mock 3</span>${!h[1] || !h[2] ? '<span class="muted">A missing bar means that mock\'s result was not available.</span>' : ""}</div></div>
-  <div class="box" style="background:#f6f8fc"><h4><i></i>In one line</h4><p style="margin:0;font:500 calc(14px*var(--fs)) Poppins,Arial;color:#14295e">${esc(r.verdict)}</p></div>
+  <div class="box" style="background:#f6f8fc"><h4><i></i>In one line</h4><p style="margin:0;font:500 calc(14px*var(--fs)) Poppins,Arial;color:#14295e">${tx(r.verdict)}</p></div>
   </div>${footer(1, 4, r)}</div>`;
 }
 function scChip(v) { return v ? `<span class="sc" style="background:${shade(v)}">${v}</span>` : `<span class="sc" style="background:#e3e7f0;color:#7a849c">-</span>`; }
@@ -330,20 +331,20 @@ function f2(r, st, h) {
   <div class="ptitle"><span class="chip">Page 2</span><h2>What improved</h2></div>
   <div class="box"><h4><i></i>The same 4 questions, three tries</h4>
   <table><tr><th style="width:24%">Question</th><th style="width:7%">M1</th><th style="width:7%">M2</th><th style="width:7%">M3</th><th>What you said in Mock 3, and what changed</th></tr>
-  ${ANCH.map(([k, l]) => `<tr><td><b>${esc(l)}</b></td><td>${scChip(h[1] && h[1].anchors[k])}</td><td>${scChip(h[2] && h[2].anchors[k])}</td><td>${scChip(r.anchors[k][0])}</td><td><i>"${esc(r.anchors[k][1])}"</i><br><span style="color:#12805c;font-weight:600">${esc(notes[k])}</span></td></tr>`).join("")}</table></div>
+  ${ANCH.map(([k, l]) => `<tr><td><b>${esc(l)}</b></td><td>${scChip(h[1] && h[1].anchors[k])}</td><td>${scChip(h[2] && h[2].anchors[k])}</td><td>${scChip(r.anchors[k][0])}</td><td><i>"${tx(r.anchors[k][1])}"</i><br><span style="color:#12805c;font-weight:600">${tx(notes[k])}</span></td></tr>`).join("")}</table></div>
   <div class="row">
-    <div class="box"><h4><i></i>Clear improvements</h4>${arr(r.improved).slice(0, 3).map(x => `<div class="tick"><span class="c">&#8593;</span><span>${esc(x)}</span></div>`).join("")}</div>
-    <div class="box"><h4><i></i>Strengths in your final mock</h4><div class="tags">${r.tags.map(t => `<span>${esc(t)}</span>`).join("")}</div>${r.match.slice(0, 3).map(m => `<div class="tick"><span class="c">&#10003;</span><span>${esc(m)}</span></div>`).join("")}</div>
+    <div class="box"><h4><i></i>Clear improvements</h4>${arr(r.improved).slice(0, 3).map(x => `<div class="tick"><span class="c">&#8593;</span><span>${tx(x)}</span></div>`).join("")}</div>
+    <div class="box"><h4><i></i>Strengths in your final mock</h4><div class="tags">${r.tags.map(t => `<span>${esc(t)}</span>`).join("")}</div>${r.match.slice(0, 3).map(m => `<div class="tick"><span class="c">&#10003;</span><span>${tx(m)}</span></div>`).join("")}</div>
   </div>
-  <div class="box"><h4><i></i>Your best moments in Mock 3</h4>${r.best.map(b => `<div class="quote"><span class="q">${esc(b.q)}</span><p>"${esc(b.quote)}"</p><small>${esc(b.why)}</small></div>`).join("")}</div>
+  <div class="box"><h4><i></i>Your best moments in Mock 3</h4>${r.best.map(b => `<div class="quote"><span class="q">${esc(b.q)}</span><p>"${tx(b.quote)}"</p><small>${tx(b.why)}</small></div>`).join("")}</div>
   </div>${footer(2, 4, r)}</div>`;
 }
 function f3(r, st) {
   return `<div class="rp">${header(r, st, 3, 4, "Still to work on")}<div class="body">
   <div class="ptitle"><span class="chip">Page 3</span><h2>Still to work on</h2></div>
   <div class="row">
-    <div class="box"><h4><i></i>Not there yet</h4>${arr(r.stayed).slice(0, 3).map(x => `<div class="lift"><span class="s" style="font-size:18px">&#8635;</span><div>${esc(x)}</div></div>`).join("")}</div>
-    <div class="box"><h4><i></i>New under pressure</h4>${arr(r.new_issues).slice(0, 2).map(x => `<div class="lift" style="background:#eaf0ff;border-color:#c9d6f5"><span class="s" style="background:#1f3f8f;color:#fff;font-size:18px">!</span><div>${esc(x)}</div></div>`).join("")}</div>
+    <div class="box"><h4><i></i>Not there yet</h4>${arr(r.stayed).slice(0, 3).map(x => `<div class="lift"><span class="s" style="font-size:18px">&#8635;</span><div>${tx(x)}</div></div>`).join("")}</div>
+    <div class="box"><h4><i></i>New under pressure</h4>${arr(r.new_issues).slice(0, 2).map(x => `<div class="lift" style="background:#eaf0ff;border-color:#c9d6f5"><span class="s" style="background:#1f3f8f;color:#fff;font-size:18px">!</span><div>${tx(x)}</div></div>`).join("")}</div>
   </div>
   <div class="box"><h4><i></i>Biggest lifts possible</h4>${liftsHtml(r)}</div>
   <div class="box"><h4><i></i>Mock 3 answers: length and focus</h4>${lengths(r)}${lenSummary(r)}</div>
@@ -359,16 +360,50 @@ function f4(r, st) {
   return `<div class="rp">${header(r, st, 4, 4, "Ready for placements")}<div class="body">
   <div class="ptitle"><span class="chip">Page 4</span><h2>Ready for placements</h2></div>
   <div class="box"><h4><i></i>Readiness in each area</h4>${AREAS.map(([k, l]) => { const m = map[rd[k]] || map[r.scores[k][0] >= 4 ? "ready" : r.scores[k][0] === 3 ? "almost" : "building"]; return `<div class="rd"><span class="l">${esc(l)}</span><span class="rdseg">${[1, 2, 3].map(i => `<i style="background:${i <= m[0] ? m[2] : "#eef1f7"}"></i>`).join("")}</span><span class="w" style="color:${m[2]}">${m[1]}</span></div>`; }).join("")}</div>
-  <div class="row">${arr(r.rewrites).slice(0, 2).map(w => `<div class="box"><h4><i></i>A stronger answer</h4><div class="rew"><span class="q">${esc(w.q)}</span><p>${esc(w.better)}</p></div></div>`).join("")}</div>
+  <div class="row">${arr(r.rewrites).slice(0, 2).map(w => `<div class="box"><h4><i></i>A stronger answer</h4><div class="rew"><span class="q">${esc(w.q)}</span><p>${tx(w.better)}</p></div></div>`).join("")}</div>
   <div class="row">
-    <div class="box" style="flex:1.1"><h4><i></i>Your 7-day plan for the real interviews</h4><table class="plan">${arr(r.plan).slice(0, 7).map((p, i) => { const s = str(p).replace(/^day\s*\d+\s*[:.-]\s*/i, ""); return `<tr><td>Day ${i + 1}</td><td>${esc(s)}</td></tr>`; }).join("")}</table></div>
+    <div class="box" style="flex:1.1"><h4><i></i>Your 7-day plan for the real interviews</h4><table class="plan">${arr(r.plan).slice(0, 7).map((p, i) => { const s = str(p).replace(/^day\s*\d+\s*[:.-]\s*/i, ""); return `<tr><td>Day ${i + 1}</td><td>${tx(s)}</td></tr>`; }).join("")}</table></div>
     <div class="box"><h4><i></i>Real workplace tips</h4>${tipsHtml(r)}</div>
   </div>
-  <div class="cheer"><b>&#9733;</b><span>${esc(r.cheer)}</span></div>
+  <div class="cheer"><b>&#9733;</b><span>${tx(r.cheer)}</span></div>
   </div>${footer(4, 4, r)}</div>`;
 }
 
 /* ---------- render, fit, download ---------- */
+// Every report keeps its fixed page count: first shrink the text a little, then shorten the longest
+// texts word by word (with "...") until nothing runs into the footer.
+function overflowOf(p) {
+  const body = p.querySelector(".body"), ft = p.querySelector(".ft");
+  const limit = (ft ? ft.offsetTop : 1123 - 34) - 8;
+  let bottom = 0;
+  body.querySelectorAll(":scope > *").forEach(el => { bottom = Math.max(bottom, el.offsetTop + el.offsetHeight); });
+  return Math.max(bottom, body.offsetTop + body.scrollHeight) - limit;
+}
+function fitPages(target) {
+  target.querySelectorAll(".rp").forEach(p => {
+    let fs = 1; p.style.setProperty("--fs", "1");
+    p.querySelectorAll(".tx").forEach(el => { if (el.dataset.full == null) el.dataset.full = el.textContent; else el.textContent = el.dataset.full; });
+    while (overflowOf(p) > 0 && fs > 0.8) { fs -= 0.02; p.style.setProperty("--fs", fs.toFixed(2)); }
+    for (let n = 0; n < 200 && overflowOf(p) > 0; n++) {
+      // only shorten text in a box that sets the height of its row (cutting a shorter box gains nothing)
+      const bottomOf = box => Math.max(...[...box.children].map(c => c.offsetTop + c.offsetHeight));
+      const decides = el => { const box = el.closest(".box"); if (!box || !box.parentElement.classList.contains("row")) return true; const sib = [...box.parentElement.children]; return bottomOf(box) >= Math.max(...sib.map(bottomOf)) - 2; };
+      let list = [...p.querySelectorAll(".tx")].filter(el => el.textContent.split(" ").length > 4 && decides(el));
+      if (!list.length) list = [...p.querySelectorAll(".tx")].filter(el => el.textContent.split(" ").length > 4);
+      if (!list.length) break;
+      const el = list.sort((a, b) => b.textContent.length - a.textContent.length)[0];
+      const w = el.textContent.replace(/\u2026$/, "").trim().split(" ");
+      el.textContent = w.slice(0, Math.max(4, Math.floor(w.length * 0.88))).join(" ").replace(/[,;:.\-]+$/, "") + "\u2026";
+    }
+    while (overflowOf(p) > 0 && fs > 0.7) { fs -= 0.02; p.style.setProperty("--fs", fs.toFixed(2)); }
+  });
+}
+window.refitReport = fitPages;
+window.reportFontsReady = function () {
+  if (!document.fonts || !document.fonts.load) return Promise.resolve();
+  const want = ["400 12px Inter", "500 12px Inter", "600 12px Inter", "700 12px Inter", "500 13px Poppins", "600 14px Poppins", "700 16px Poppins"];
+  return Promise.race([Promise.all(want.map(f => document.fonts.load(f).catch(() => {}))), new Promise(r => setTimeout(r, 5000))]);
+};
 let styleOn = false;
 window.renderReport = function (r, st, local, target) {
   if (!styleOn) { const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); styleOn = true; }
@@ -377,12 +412,7 @@ window.renderReport = function (r, st, local, target) {
   else html = page1(r, st, 2) + page2(r, st, 2);
   target.innerHTML = html;
   drawRings(target);
-  // shrink text on any page that would overflow, so every report keeps its fixed page count
-  target.querySelectorAll(".rp").forEach(p => {
-    const body = p.querySelector(".body"); let fs = 1;
-    const limit = 1123 - 40;
-    while (body.offsetTop + body.scrollHeight > limit && fs > 0.72) { fs -= 0.03; p.style.setProperty("--fs", fs.toFixed(2)); }
-  });
+  fitPages(target);
   return target.querySelectorAll(".rp").length;
 };
 
