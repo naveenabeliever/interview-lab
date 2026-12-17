@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 
@@ -180,6 +180,11 @@
     <label for="stSpec">Specialisation</label>
     <select id="stSpec"><option value="">Choose</option><option>Finance</option><option>Business Analytics</option><option>Finance and Business Analytics</option></select>
     <p class="err" id="dmErr" aria-live="polite"></p>
+    <div class="dmNote hide" id="dmConfirm"><b>Please check once more.</b> After you save, you cannot change your name, roll number or specialisation. Your trainer's records and all your reports use them.</div>
+    <div class="dmNote lock hide" id="dmLocked">&#128274; <b>Your details are saved and locked.</b> If something is wrong, please tell your trainer.
+      <a href="#" id="dmUnlockLink" class="unl">Trainer: unlock</a>
+      <span id="dmUnlockBox" class="hide" style="display:flex;gap:8px;margin-top:8px"><input id="dmCode" placeholder="Trainer code" autocomplete="off" style="flex:1"><button class="btn sm" id="dmUnlock">Unlock</button></span>
+    </div>
     <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:8px"><button class="btn ghost" id="dmCancel">Cancel</button><button class="btn acc" id="dmSave">Save</button></div>
   </div>
 </div>
@@ -202,6 +207,6 @@
 <script src="config.js?v=3"></script>
 <script src="prompts.js?v=2"></script>
 <script src="report.js?v=2"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

@@ -19,18 +19,55 @@ function track(type, item, value, extra) {
   flush();
 }
 let flushing = false;
+/* saved progress that follows the student to any laptop (videos, resume points, finished mocks) */
+function stateBody() {
+  const st = LS.get("student", null);
+  if (!st || !LS.get("dirty", 0)) return null;
+  return { roll: st.roll, name: st.name, data: { watch: LS.get("watch", {}), pos: LS.get("pos", {}), results: LS.get("results", {}) } };
+}
+function markDirty(now) { LS.set("dirty", 1); clearTimeout(markDirty.h); markDirty.h = setTimeout(flush, now ? 50 : 4000); }
+function mergeIn(d) {
+  if (!d) return { videos: 0, mocks: 0 };
+  const w = LS.get("watch", {}), pos = LS.get("pos", {}), res = LS.get("results", {});
+  Object.keys(d.watch || {}).forEach(k => { w[k] = Math.max(Number(w[k]) || 0, Number(d.watch[k]) || 0); });
+  Object.keys(d.pos || {}).forEach(k => { if (!(k in pos)) pos[k] = d.pos[k]; });
+  Object.keys(d.results || {}).forEach(m => { const x = d.results[m], y = res[m]; if (x && (!y || String(x.made_at || "") > String(y.made_at || ""))) res[m] = x; });
+  LS.set("watch", w); LS.set("pos", pos); LS.set("results", res);
+  return { videos: Object.values(w).filter(v => v >= C.watchedAt).length, mocks: Object.keys(res).length };
+}
+async function fetchState(st) {
+  if (!C.trackUrl) return { status: "offline" };
+  const r = await fetch(`${C.trackUrl}?roll=${encodeURIComponent(st.roll)}&name=${encodeURIComponent(st.name)}`);
+  return r.json();
+}
 async function flush() {
   if (flushing || !C.trackUrl) return;
-  const q = LS.get("queue", []); if (!q.length) return;
+  const q = LS.get("queue", []), state = stateBody(); if (!q.length && !state) return;
   flushing = true;
   try {
-    await fetch(C.trackUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ events: q }) });
+    await fetch(C.trackUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ events: q, state }) });
     LS.set("queue", LS.get("queue", []).slice(q.length));
+    if (state) LS.set("dirty", 0);
   } catch (e) { /* offline: keep the queue and try again later */ }
   flushing = false;
 }
 window.addEventListener("online", flush);
+window.addEventListener("pagehide", () => {
+  if (!C.trackUrl || !navigator.sendBeacon) return;
+  const q = LS.get("queue", []), state = stateBody(); if (!q.length && !state) return;
+  if (navigator.sendBeacon(C.trackUrl, new Blob([JSON.stringify({ events: q, state })], { type: "text/plain;charset=utf-8" }))) { LS.set("queue", []); LS.set("dirty", 0); }
+});
 setTimeout(flush, 1500);
+
+/* ---------- remember where the student stopped ---------- */
+const WHERE = Object.assign({ v: "home", seg: "before", mock: 0, step: "", vid: "" }, LS.get("where", {}));
+function saveWhere(patch) { Object.assign(WHERE, patch); LS.set("where", WHERE); }
+function toast(html, ms) {
+  let t = $("toast"); if (!t) { t = document.createElement("div"); t.id = "toast"; t.className = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
+  t.innerHTML = html; t.style.opacity = "1"; t.classList.remove("hide");
+  clearTimeout(toast.h); toast.h = setTimeout(() => { t.style.opacity = "0"; setTimeout(() => t.classList.add("hide"), 450); }, ms || 6000);
+  return t;
+}
 
 /* ---------- navigation ---------- */
 function go(v, push = true) {
@@ -38,6 +75,7 @@ function go(v, push = true) {
   document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
   document.querySelectorAll(".nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.v === v ? "true" : "false"));
   if (push && location.hash !== "#" + v) history.pushState(null, "", "#" + v);
+  saveWhere({ v });
   window.scrollTo({ top: 0 });
   if (v === "home") renderHome();
   if (v === "learn") renderLearn();
@@ -60,26 +98,74 @@ function renderWho() {
   $("whoAv").innerHTML = AVATAR;
   $("whoName").textContent = st ? `${st.name.split(" ")[0]} · ${st.roll}` : "Add your details";
 }
+const UNLOCK_HASH = "f772f916f70e1c43bc54c976b7675102ff7fbc331ab967bd14a6f7bf76b60a30";
+let confirmStep = false;
+function setLockedUI(locked) {
+  ["stName", "stRoll", "stSpec"].forEach(id => $(id).disabled = locked);
+  $("dmSave").disabled = locked;
+  $("dmCancel").textContent = locked ? "Close" : "Cancel";
+  $("dmLocked").classList.toggle("hide", !locked);
+  $("dmUnlockBox").classList.add("hide"); $("dmUnlockLink").classList.remove("hide"); $("dmCode").value = "";
+}
 function askDetails(then) {
   const st = LS.get("student", {}) || {};
   $("stName").value = st.name || ""; $("stRoll").value = st.roll || ""; $("stSpec").value = st.spec || "";
   $("dmErr").textContent = ""; afterDetails = then || null;
-  $("detailsModal").classList.remove("hide"); setTimeout(() => $("stName").focus(), 50);
+  confirmStep = false; $("dmConfirm").classList.add("hide"); $("dmSave").textContent = "Save";
+  const locked = !!(st.name && st.locked !== false);
+  setLockedUI(locked);
+  $("detailsModal").classList.remove("hide"); if (!locked) setTimeout(() => $("stName").focus(), 50);
 }
 function needDetails(then) { if (LS.get("student", null)) then(); else askDetails(then); }
 $("whoBtn").onclick = () => askDetails();
-$("dmCancel").onclick = () => $("detailsModal").classList.add("hide");
-$("dmSave").onclick = () => {
+$("dmCancel").onclick = () => {
+  if (confirmStep) { confirmStep = false; $("dmConfirm").classList.add("hide"); $("dmSave").textContent = "Save"; $("dmCancel").textContent = "Cancel"; ["stName", "stRoll", "stSpec"].forEach(id => $(id).disabled = false); return; }
+  $("detailsModal").classList.add("hide");
+};
+$("dmUnlockLink").onclick = e => { e.preventDefault(); $("dmUnlockLink").classList.add("hide"); $("dmUnlockBox").classList.remove("hide"); $("dmCode").focus(); };
+$("dmUnlock").onclick = async () => {
+  const code = $("dmCode").value.trim().toUpperCase();
+  let h = "";
+  try { const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code)); h = [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, "0")).join(""); } catch (e) {}
+  if (h !== UNLOCK_HASH) { $("dmErr").textContent = "That trainer code is not right."; return; }
+  const st = LS.get("student", {}); st.locked = false; LS.set("student", st);
+  $("dmErr").textContent = ""; setLockedUI(false); $("stName").focus();
+};
+$("dmSave").onclick = async () => {
   const name = $("stName").value.trim().replace(/\s+/g, " "), roll = $("stRoll").value.trim().toUpperCase().replace(/\s+/g, ""), spec = $("stSpec").value;
   if (name.length < 3) return $("dmErr").textContent = "Please enter your full name.";
   if (roll.length < 3) return $("dmErr").textContent = "Please enter your roll number.";
   if (!spec) return $("dmErr").textContent = "Please choose your specialisation.";
+  $("dmErr").textContent = "";
+  if (!confirmStep) {
+    confirmStep = true; $("dmConfirm").classList.remove("hide");
+    ["stName", "stRoll", "stSpec"].forEach(id => $(id).disabled = true);
+    $("dmSave").textContent = "Yes, save and lock"; $("dmCancel").textContent = "Go back and edit";
+    return;
+  }
+  $("dmSave").disabled = true; $("dmSave").textContent = "Checking...";
+  let got = null;
+  try { got = await fetchState({ roll, name }); } catch (e) { got = { status: "offline" }; }
+  $("dmSave").disabled = false;
+  if (got.status === "taken") {
+    $("dmSave").textContent = "Yes, save and lock";
+    $("dmErr").textContent = "This roll number is already registered under a different name. Type your name exactly as you did the first time. If you think this is a mistake, tell your trainer.";
+    return;
+  }
+  confirmStep = false;
   const old = LS.get("student", null);
-  LS.set("student", { name, roll, spec });
+  const finalSpec = got.status === "ok" && got.spec ? got.spec : spec;
+  const finalName = got.status === "ok" && got.name ? got.name : name;
+  LS.set("student", { name: finalName, roll, spec: finalSpec, locked: true });
   $("detailsModal").classList.add("hide"); renderWho();
-  if (!old || old.roll !== roll || old.name !== name) track("hello", "site", 1);
+  if (got.status === "ok") {
+    const n = mergeIn(got.data);
+    toast(`Welcome back, ${esc(finalName.split(" ")[0])}. Your progress is loaded: ${n.videos} video${n.videos === 1 ? "" : "s"} watched, ${n.mocks} mock${n.mocks === 1 ? "" : "s"} finished.`, 7000);
+  } else if (got.status === "offline") toast("Saved on this laptop. Your progress will sync when the internet is back.", 6000);
+  if (!old || old.roll !== roll || old.name !== finalName || old.spec !== finalSpec) track("hello", "site", 1);
+  markDirty(true);
   const f = afterDetails; afterDetails = null; if (f) f();
-  renderHome();
+  go(WHERE.v || "home", false); renderHome();
 };
 
 /* ---------- home ---------- */
@@ -94,23 +180,23 @@ function renderHome() {
 }
 
 /* ---------- learn ---------- */
-let segOn = "before";
+let segOn = WHERE.seg || "before";
 function renderLearn() {
   const w = LS.get("watch", {});
   $("segList").innerHTML = C.segments.map(s => {
     const n = s.videos.length, d = s.videos.filter(v => (w[v.id] || 0) >= C.watchedAt).length;
     return `<button class="seg" role="tab" aria-selected="${s.id === segOn}" data-seg="${s.id}"><b>${esc(s.title)}</b><small>${s.status === "open" ? `${d} of ${n} watched` : esc(s.soonText)}</small>${s.status === "open" ? `<div class="bar"><i style="width:${n ? d / n * 100 : 0}%"></i></div>` : ""}</button>`;
   }).join("") + `<div class="note" style="font-size:14px">Watch the <b>Before the interview</b> videos before Mock 1. They show you what a good answer looks like.</div>`;
-  $("segList").querySelectorAll(".seg").forEach(b => b.onclick = () => { segOn = b.dataset.seg; renderLearn(); });
-  const s = C.segments.find(x => x.id === segOn);
+  $("segList").querySelectorAll(".seg").forEach(b => b.onclick = () => { segOn = b.dataset.seg; saveWhere({ seg: segOn }); renderLearn(); });
+  let s = C.segments.find(x => x.id === segOn); if (!s) { segOn = "before"; s = C.segments.find(x => x.id === segOn); }
   if (s.status !== "open" || !s.videos.length) {
     $("segBody").innerHTML = `<h2>${esc(s.title)}</h2><p class="soft">${esc(s.blurb)}</p><div class="soon"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><h3>${esc(s.soonText || "Coming soon")}</h3><p class="soft" style="margin:0">These videos will appear here. Keep going with the Before the interview set and your mocks.</p></div>`;
     return;
   }
   $("segBody").innerHTML = `<h2>${esc(s.title)}</h2><p class="soft">${esc(s.blurb)}</p><div class="vgrid">${s.videos.map(v => {
-    const p = Math.min(1, w[v.id] || 0), done = p >= C.watchedAt;
+    const p = Math.min(1, w[v.id] || 0), done = p >= C.watchedAt, started = p > 0.02 || (LS.get("pos", {})[v.id] || 0) > 5;
     return `<button class="vcard" data-vid="${v.id}"><div class="thumb" style="background-image:url('videos/${v.id}.jpg')"><span class="badge">${done ? '<span class="pill good">&#10003; Watched</span>' : p > 0.02 ? `<span class="pill acc">${Math.round(p * 100)}% watched</span>` : ""}</span><span class="play"><i><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></i></span><span class="dur">${esc(v.mins)}</span>${p > 0.02 ? `<span class="vbar"><i style="width:${p * 100}%"></i></span>` : ""}</div>
-    <div class="vbody"><span class="k">Video ${esc(v.n)}</span><h3>${esc(v.title)}</h3><p>${esc(v.desc)}</p><div class="act"><span class="btn ${done ? "ghost" : "acc"} sm">${done ? "Watch again" : p > 0.02 ? "Continue" : "Watch"}</span></div></div></button>`;
+    <div class="vbody"><span class="k">Video ${esc(v.n)}</span><h3>${esc(v.title)}</h3><p>${esc(v.desc)}</p><div class="act"><span class="btn ${done ? "ghost" : "acc"} sm">${done ? "Watch again" : started ? "Continue" : "Watch"}</span></div></div></button>`;
   }).join("")}</div>`;
   $("segBody").querySelectorAll(".vcard").forEach(b => b.onclick = () => needDetails(() => openVideo(b.dataset.vid)));
 }
@@ -120,7 +206,7 @@ let cur = null, played = 0, lastT = 0, sentMarks = {};
 const vid = $("pmVideo");
 function openVideo(id) {
   const list = allVideos(), v = list.find(x => x.id === id); if (!v) return;
-  cur = v; played = 0; lastT = 0; sentMarks = {};
+  cur = v; played = 0; lastT = 0; sentMarks = {}; saveWhere({ vid: v.id });
   $("pmKicker").textContent = `${v.segTitle} · Video ${v.n}`;
   $("pmTitle").textContent = v.title; $("pmDesc").textContent = v.desc;
   const idx = list.findIndex(x => x.id === id); const nx = list[idx + 1];
@@ -144,17 +230,36 @@ vid.addEventListener("timeupdate", () => {
   const w = LS.get("watch", {});
   if (frac > (w[cur.id] || 0)) {
     w[cur.id] = Math.round(frac * 1000) / 1000; LS.set("watch", w);
-    for (const m of [0.5, C.watchedAt]) if (frac >= m && !sentMarks[m]) { sentMarks[m] = 1; track("watch", cur.id, Math.round(m * 100)); }
+    for (const m of [0.5, C.watchedAt]) if (frac >= m && !sentMarks[m]) { sentMarks[m] = 1; track("watch", cur.id, Math.round(m * 100)); markDirty(); }
     updStatus();
   }
 });
 vid.addEventListener("seeked", () => { lastT = vid.currentTime; });
+vid.addEventListener("loadedmetadata", () => {
+  if (!cur || !vid.duration) return;
+  const stored = LS.get("watch", {})[cur.id] || 0;
+  played = Math.min(stored, 1) * vid.duration; // continue counting from what was already watched
+  if (stored >= C.watchedAt) played = 0; // a full rewatch starts fresh
+  const pos = LS.get("pos", {})[cur.id] || 0;
+  if (pos > 5 && pos < vid.duration - 10) { vid.currentTime = pos; lastT = pos; }
+});
+let posSaved = 0;
+function savePos(force) {
+  if (!cur || !vid.duration) return;
+  if (!force && Math.abs(vid.currentTime - posSaved) < 4) return;
+  posSaved = vid.currentTime; const p = LS.get("pos", {});
+  p[cur.id] = vid.currentTime >= vid.duration - 10 ? 0 : Math.round(vid.currentTime); LS.set("pos", p);
+  if (force) markDirty(); else LS.set("dirty", 1);
+}
+vid.addEventListener("timeupdate", () => savePos(false));
+vid.addEventListener("pause", () => savePos(true));
+window.addEventListener("pagehide", () => savePos(true));
 vid.addEventListener("ended", () => {
   const w = LS.get("watch", {});
   if ((w[cur.id] || 0) < C.watchedAt && played / vid.duration >= C.watchedAt - 0.05) { w[cur.id] = 1; LS.set("watch", w); track("watch", cur.id, 100); updStatus(); }
 });
 function closePlayer() {
-  vid.pause(); $("playerModal").classList.add("hide");
+  savePos(true); vid.pause(); $("playerModal").classList.add("hide"); saveWhere({ vid: "" });
   if (cur) { const p = LS.get("watch", {})[cur.id] || 0; track("close", cur.id, Math.round(p * 100)); }
   vid.removeAttribute("src"); vid.load(); cur = null; renderLearn(); renderHome();
 }
@@ -176,9 +281,9 @@ const MOCKINFO = {
 const MOCKTIME = { 1: "25 to 35", 2: "25 to 35", 3: "35 to 45" };
 function renderMock() {
   const res = LS.get("results", {});
-  if (!renderMock.init) { const n = [1, 2, 3].find(m => !res[m]) || 3; mock = n; renderMock.init = true; }
+  if (!renderMock.init) { const n = [1, 2, 3].find(m => !res[m]) || 3; mock = [1, 2, 3].includes(WHERE.mock) ? WHERE.mock : n; renderMock.init = true; }
   $("mockPick").innerHTML = [1, 2, 3].map(m => `<button class="mp" aria-pressed="${m === mock}" data-m="${m}"><span class="st">${res[m] ? `<span class="pill good">&#10003; ${res[m].total}/40</span>` : m === mock ? '<span class="pill acc">Selected</span>' : ""}</span><span class="k">Mock ${m} of 3</span><h3>${MOCKINFO[m][0]}</h3><p>${MOCKINFO[m][1]}</p></button>`).join("");
-  $("mockPick").querySelectorAll(".mp").forEach(b => b.onclick = () => { mock = Number(b.dataset.m); resetReport(); renderMock(); });
+  $("mockPick").querySelectorAll(".mp").forEach(b => b.onclick = () => { mock = Number(b.dataset.m); saveWhere({ mock }); resetReport(); renderMock(); });
   const inp = LS.get("inputs", {});
   if (!$("resume").value && inp.resume) $("resume").value = inp.resume;
   if (!$("jd").value && inp.jd) $("jd").value = inp.jd;
@@ -265,7 +370,7 @@ $("makeReport").onclick = () => needDetails(async () => {
   $("previewWrap").classList.remove("hide");
   const fit = () => { const w = $("previewWrap").clientWidth - 44; const s = Math.min(1, w / 794); inner.style.transform = `scale(${s})`; inner.style.width = "794px"; inner.style.height = (inner.scrollHeight * s) + "px"; };
   inner.style.height = ""; fit(); window.onresize = fit;
-  res[r.mock] = r; LS.set("results", res);
+  r.made_at = new Date().toISOString(); res[r.mock] = r; LS.set("results", res); markDirty(true);
   curResult = { r, info };
   $("dlReport").classList.remove("hide");
   $("repMsg").className = "status ok";
@@ -282,7 +387,34 @@ $("dlReport").onclick = async () => {
   $("dlReport").disabled = false;
 };
 
+let stepTimer = 0;
+window.addEventListener("scroll", () => {
+  if (WHERE.v !== "mock") return;
+  clearTimeout(stepTimer); stepTimer = setTimeout(() => {
+    let best = "", bestD = 1e9;
+    document.querySelectorAll(".mstep").forEach(el => { const d = Math.abs(el.getBoundingClientRect().top - 90); if (d < bestD) { bestD = d; best = el.id; } });
+    if (best) saveWhere({ step: best });
+  }, 300);
+}, { passive: true });
+
 /* ---------- start ---------- */
 renderWho();
-go(location.hash.slice(1) || "home", false);
+(function start() {
+  const st = LS.get("student", null), h = location.hash.slice(1);
+  const v = ["home", "learn", "mock"].includes(h) ? h : (st ? WHERE.v : "home");
+  go(v, false);
+  if (h !== v) history.replaceState(null, "", "#" + v);
+  if (!st) return;
+  fetchState(st).then(got => {
+    if (got && got.status === "ok") { mergeIn(got.data); if (WHERE.v === "home") renderHome(); if (WHERE.v === "learn" && !cur) renderLearn(); if (WHERE.v === "mock") renderMock(); markDirty(); }
+  }).catch(() => {});
+  if (v === "mock" && WHERE.step && WHERE.step !== "ms1") { const el = $(WHERE.step); if (el) setTimeout(() => el.scrollIntoView({ block: "start" }), 60); }
+  const first = esc(st.name.split(" ")[0]);
+  const lv = WHERE.vid && allVideos().find(x => x.id === WHERE.vid);
+  const pos = lv ? (LS.get("pos", {})[lv.id] || 0) : 0;
+  if (lv && pos > 5) {
+    const t = toast(`Welcome back, ${first}. <button class="btn acc sm" id="tCont" style="margin-left:8px">Continue Video ${esc(lv.n)} from ${Math.floor(pos / 60)}:${String(pos % 60).padStart(2, "0")}</button>`, 12000);
+    t.querySelector("#tCont").onclick = () => { t.classList.add("hide"); if (WHERE.v !== "learn") go("learn"); openVideo(lv.id); };
+  } else if (WHERE.v !== "home" || v !== "home") toast(`Welcome back, ${first}. You are back where you stopped.`, 4000);
+})();
 })();
