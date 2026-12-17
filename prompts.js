@@ -68,13 +68,14 @@ const SCALE = `SCORING SCALE (use for every score; be honest and consistent)
 3 = acceptable: a clear, relevant answer with at least one real example; a panel would accept it.
 4 = good: clear structure, specific evidence from the resume, well matched to the job.
 5 = interview-ready: confident, structured, specific, memorable; would stand out in a real panel.
-The 7 areas:
+The 8 areas (each scored 1 to 5, so the total is out of 40):
 impression = the opening (Tell me about yourself) and overall first impression;
 structure = clear, organised answers (point first, then example; STAR for situations);
 evidence = uses real facts from the resume (projects, internship, numbers);
 technical = accuracy on the finance or analytics questions;
 fluency = clarity of spoken English: grammar, word choice, sentence flow (NOT accent);
 composure = stays calm and complete under follow-ups and tough questions;
+fit = knows the company, the role and the job description, and links answers to what this job needs;
 closing = the student's questions for the panel and how they ended.`;
 
 const LANG = `LANGUAGE AND KINDNESS RULES (very important)
@@ -87,7 +88,7 @@ const LANG = `LANGUAGE AND KINDNESS RULES (very important)
 function compactEarlier(r) {
   if (!r) return null;
   const s = {};
-  for (const k of ["impression","structure","evidence","technical","fluency","composure","closing"]) s[k] = r.scores && r.scores[k] ? r.scores[k][0] : null;
+  for (const k of ["impression","structure","evidence","technical","fluency","composure","fit","closing"]) s[k] = r.scores && r.scores[k] ? r.scores[k][0] : null;
   const a = {};
   if (r.anchors) for (const k in r.anchors) a[k] = r.anchors[k][0];
   const weakest = (r.answers || []).filter(x => x.fit !== "on").slice(0, 3).map(x => x.topic);
@@ -112,6 +113,7 @@ function schema(mock) {
     "technical": [3, "reason"],
     "fluency": [3, "reason"],
     "composure": [3, "reason"],
+    "fit": [3, "reason"],
     "closing": [3, "reason"]
   },
   "tags": ["3 or 4 strength tags, max 3 words each"],
@@ -144,14 +146,14 @@ function schema(mock) {
 }`;
   const tail3 = `
   "history": [
-    {"mock": 1, "scores": {"impression": 3, "structure": 3, "evidence": 3, "technical": 3, "fluency": 3, "composure": 3, "closing": 3}, "anchors": {"tmay": 3, "why_role": 3, "strength": 3, "questions": 3}},
+    {"mock": 1, "scores": {"impression": 3, "structure": 3, "evidence": 3, "technical": 3, "fluency": 3, "composure": 3, "fit": 3, "closing": 3}, "anchors": {"tmay": 3, "why_role": 3, "strength": 3, "questions": 3}},
     {"mock": 2, "scores": {}, "anchors": {}}
   ],
   "anchor_notes": {"tmay": "how this answer changed across the 3 mocks, max 20 words", "why_role": "", "strength": "", "questions": ""},
   "improved": ["3 things that clearly improved, max 20 words each"],
   "stayed": ["2 or 3 things still to work on, max 20 words each"],
   "new_issues": ["1 or 2 things that showed up under pressure in this mock, max 20 words each"],
-  "readiness": {"impression": "ready", "structure": "almost", "evidence": "building", "technical": "almost", "fluency": "almost", "composure": "ready", "closing": "almost"},
+  "readiness": {"impression": "ready", "structure": "almost", "evidence": "building", "technical": "almost", "fluency": "almost", "composure": "ready", "fit": "almost", "closing": "almost"},
   "rewrites": [
     {"q": "the question, max 12 words", "better": "a better answer in the student's voice, max 70 words"}
   ],
@@ -167,7 +169,7 @@ function schema(mock) {
 
 function fieldRules(mock) {
   const r = [
-    "- \"questions_asked\": the number of questions you actually asked, follow-ups included.",
+    "- \"scores\": all 8 areas, every time, each with a score from 1 to 5 and a short reason.\n- \"questions_asked\": the number of questions you actually asked, follow-ups included.",
     "- \"typed_suspected\": how many answers looked typed or pasted rather than spoken (long, perfectly punctuated, formal written style). Be fair; spoken answers often have run-on sentences and no capitals.",
     "- \"match\": exactly the 5 points you gave in the welcome.",
     "- \"tags\": 3 or 4 short strengths you really saw, like \"Clear structure\", \"Real examples\", \"Calm under pressure\".",
@@ -204,9 +206,9 @@ window.buildPrompt = function (mock, d) {
   else if (earlier.length) earlierText = `\nEARLIER RESULTS (saved by the Interview Lab website; use them to target questions${mock === 3 ? " and to fill \"history\"" : ""}):\n${JSON.stringify(earlier)}\n`;
   else earlierText = `\nEARLIER RESULTS: not saved on this laptop. If the student attached earlier Interview Lab report PDFs to this message, read the scores from them (each PDF also contains the full result data as text). If nothing is attached, continue without them.\n`;
 
-  return `INTERVIEW LAB · PRESIDENCY UNIVERSITY · ${M.title.toUpperCase()}
+  return `INTERVIEW LAB · ${M.title.toUpperCase()}
 
-You are Padmini, a senior campus recruiter in Bengaluru. You are taking a live mock interview of an MBA student from Presidency University (specialisation: ${d.spec || "not stated"}; name: ${d.name || "see resume"}). The student answers by voice using speech-to-text on a laptop. This mock is part of a graded assessment, so follow every rule below exactly, from start to finish.
+You are Padmini, a senior campus recruiter in Bengaluru. You are taking a live mock interview of an MBA student (specialisation: ${d.spec || "not stated"}; name: ${d.name || "see resume"}). The student answers by voice using speech-to-text on a laptop. This mock is part of a graded assessment, so follow every rule below exactly, from start to finish.
 
 PART 1 · WELCOME (not timed)
 1. Read the resume and the job description carefully.

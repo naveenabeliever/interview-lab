@@ -9,6 +9,7 @@ const AREAS = [
   ["technical", "Technical basics"],
   ["fluency", "Fluency and language"],
   ["composure", "Composure"],
+  ["fit", "Job and company fit"],
   ["closing", "Closing and questions"]
 ];
 const AREA = Object.fromEntries(AREAS);
@@ -27,9 +28,9 @@ const arr = v => Array.isArray(v) ? v : [];
 const str = v => (v == null ? "" : String(v)).trim();
 
 function level(total) {
-  if (total >= 31) return ["Interview-ready", "#12805c"];
-  if (total >= 25) return ["Strong", "#2a7a3f"];
-  if (total >= 18) return ["Getting there", "#c77700"];
+  if (total >= 35) return ["Interview-ready", "#12805c"];
+  if (total >= 29) return ["Strong", "#2a7a3f"];
+  if (total >= 21) return ["Getting there", "#b07a10"];
   return ["Building", "#1b3270"];
 }
 function shade(s) { return ["#cfd7ea", "#9fb2dd", "#6d8bd0", "#2f8f6b", "#12805c"][clampS(s) - 1]; }
@@ -49,6 +50,8 @@ window.parseResult = function (text) {
   if (!j.scores) throw new Error("The result has no scores. Ask Claude: \"Please write the result box again, complete, in the same format.\" Then paste it here.");
   j.mock = Number(j.mock);
   const sc = {};
+  const missing = AREAS.filter(([k]) => j.scores[k] == null).map(([, l]) => l);
+  if (missing.length) throw new Error(`The result is missing a score for: ${missing.join(", ")}. Ask Claude: "Please write the result box again, complete, with all 8 scores." Then paste it here.`);
   for (const [k] of AREAS) {
     const v = j.scores[k];
     sc[k] = Array.isArray(v) ? [clampS(v[0]), str(v[1])] : [clampS(v), ""];
@@ -79,22 +82,25 @@ window.parseResult = function (text) {
 const CSS = `
 .rp{width:794px;height:1123px;background:#fff;position:relative;overflow:hidden;font-family:Inter,Arial,sans-serif;color:#0d1530;--fs:1}
 .rp *{box-sizing:border-box}
-.rp .hd{background:#0f1f4b;color:#fff;height:78px;padding:0 34px;display:flex;align-items:center;justify-content:space-between}
-.rp .hd img{height:30px}
+.rp .hd{background:#14295e;color:#fff;height:78px;padding:0 34px;display:flex;align-items:center;justify-content:space-between}
+.rp .hd .br{display:flex;align-items:center;gap:12px}
+.rp .hd img{height:58px;width:58px;border-radius:50%}
+.rp .hd .br b{display:block;font:700 16px Poppins,Arial;letter-spacing:.02em}
+.rp .hd .br span{font-size:11px;color:#c8d2f0}
 .rp .hd .t{text-align:right}
 .rp .hd .t b{display:block;font:700 17px Poppins,Arial;letter-spacing:.02em}
 .rp .hd .t span{font-size:11.5px;color:#c8d2f0;letter-spacing:.08em;text-transform:uppercase}
-.rp .accent{height:5px;background:#f18f22}
+.rp .accent{height:5px;background:#e3b04b}
 .rp .rwho{display:flex;gap:0;border-bottom:1px solid #e3e7f0;background:#f6f8fc}
 .rp .rwho div{padding:8px 12px;border-right:1px solid #e3e7f0;font-size:10px;color:#55607a;line-height:1.25;flex:1}
 .rp .rwho div:last-child{border:0}
 .rp .rwho b{display:block;font-size:11.5px;color:#0d1530;font-weight:600;max-height:29px;overflow:hidden;word-break:break-word}
 .rp .body{padding:16px 34px 0;font-size:calc(12.5px*var(--fs));line-height:1.42}
 .rp .ptitle{display:flex;align-items:center;gap:10px;margin-bottom:11px}
-.rp .ptitle .chip{background:#f18f22;color:#fff;font:700 11px Inter;letter-spacing:.1em;text-transform:uppercase;padding:5px 10px;border-radius:6px}
-.rp .ptitle h2{font:700 calc(23px*var(--fs)) Poppins,Arial;margin:0;color:#0f1f4b}
-.rp h4{font:600 calc(14px*var(--fs)) Poppins,Arial;color:#0f1f4b;margin:0 0 8px;display:flex;align-items:center;gap:8px}
-.rp h4 i{width:6px;height:16px;border-radius:3px;background:#f18f22;display:inline-block}
+.rp .ptitle .chip{background:#e3b04b;color:#14295e;font:700 11px Inter;letter-spacing:.1em;text-transform:uppercase;padding:5px 10px;border-radius:6px}
+.rp .ptitle h2{font:700 calc(23px*var(--fs)) Poppins,Arial;margin:0;color:#14295e}
+.rp h4{font:600 calc(14px*var(--fs)) Poppins,Arial;color:#14295e;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.rp h4 i{width:6px;height:16px;border-radius:3px;background:#e3b04b;display:inline-block}
 .rp .box{border:1px solid #e3e7f0;border-radius:12px;padding:11px 14px;margin-bottom:10px}
 .rp .row{display:flex;gap:14px}
 .rp .row>*{flex:1}
@@ -108,17 +114,17 @@ const CSS = `
 .rp .sbar .v{width:30px;text-align:right;font-weight:700;font-size:12px}
 .rp .tick{display:flex;gap:9px;align-items:flex-start;margin:5px 0}
 .rp .tick .c{flex:none;width:18px;height:18px;border-radius:50%;background:#12805c;color:#fff;font:700 11px/18px Inter;text-align:center;margin-top:1px}
-.rp .quote{background:#f6f8fc;border-left:4px solid #f18f22;border-radius:0 10px 10px 0;padding:9px 12px;margin-bottom:8px}
-.rp .quote .q{font-size:calc(10.5px*var(--fs));font-weight:700;color:#d8740a;text-transform:uppercase;letter-spacing:.06em}
+.rp .quote{background:#f6f8fc;border-left:4px solid #e3b04b;border-radius:0 10px 10px 0;padding:9px 12px;margin-bottom:8px}
+.rp .quote .q{font-size:calc(10.5px*var(--fs));font-weight:700;color:#9a6c10;text-transform:uppercase;letter-spacing:.06em}
 .rp .quote p{margin:3px 0;font-style:italic;color:#1c2846}
 .rp .quote small{color:#12805c;font-weight:600;font-size:calc(11px*var(--fs))}
 .rp .tags span{display:inline-block;background:#e6f5ee;color:#12805c;font-weight:700;font-size:calc(11.5px*var(--fs));padding:5px 11px;border-radius:999px;margin:0 6px 6px 0}
 .rp .ft{position:absolute;left:0;right:0;bottom:0;height:34px;border-top:1px solid #e3e7f0;display:flex;justify-content:space-between;align-items:center;padding:0 34px;font-size:9.5px;color:#7a849c}
-.rp .lift{display:flex;gap:12px;align-items:flex-start;background:#fff8ee;border:1px solid #f5d9b4;border-radius:10px;padding:8px 11px;margin-bottom:6px}
-.rp .lift .s{flex:none;width:40px;height:40px;border-radius:10px;background:#f18f22;color:#fff;font:700 15px/40px Poppins;text-align:center}
-.rp .lift b{display:block;color:#0f1f4b}
+.rp .lift{display:flex;gap:12px;align-items:flex-start;background:#fdf6e6;border:1px solid #eedcae;border-radius:10px;padding:8px 11px;margin-bottom:6px}
+.rp .lift .s{flex:none;width:40px;height:40px;border-radius:10px;background:#e3b04b;color:#14295e;font:700 15px/40px Poppins;text-align:center}
+.rp .lift b{display:block;color:#14295e}
 .rp table{width:100%;border-collapse:collapse;font-size:calc(11.5px*var(--fs))}
-.rp th{background:#0f1f4b;color:#fff;text-align:left;padding:6px 9px;font-weight:600;font-size:calc(11px*var(--fs))}
+.rp th{background:#14295e;color:#fff;text-align:left;padding:6px 9px;font-weight:600;font-size:calc(11px*var(--fs))}
 .rp td{padding:6px 9px;border-bottom:1px solid #e9edf5;vertical-align:top}
 .rp td.said{color:#8a5a00}
 .rp td.better{color:#0f6b4b;font-weight:600}
@@ -133,7 +139,7 @@ const CSS = `
 .rp .fill{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:calc(11.5px*var(--fs))}
 .rp .fill .l{width:70px}
 .rp .fill .tr{flex:1;height:10px;background:#eef1f7;border-radius:5px;overflow:hidden}
-.rp .fill .tr i{display:block;height:100%;background:#f18f22;border-radius:5px}
+.rp .fill .tr i{display:block;height:100%;background:#e3b04b;border-radius:5px}
 .rp .fill .v{width:22px;text-align:right;font-weight:700}
 .rp .tip{background:#eaf0ff;border-radius:10px;padding:7px 11px;margin-bottom:6px}
 .rp .tip b{color:#1b3270;display:block;font-size:calc(12px*var(--fs))}
@@ -142,28 +148,28 @@ const CSS = `
 .rp .rew{background:#f0faf5;border:1px solid #bfe3d2;border-radius:10px;padding:10px 13px}
 .rp .rew .q{font-weight:700;color:#0f6b4b;font-size:calc(11px*var(--fs));text-transform:uppercase;letter-spacing:.05em}
 .rp .rew p{margin:4px 0 0;color:#173a2c}
-.rp .cheer{background:#0f1f4b;color:#fff;border-radius:12px;padding:12px 16px;font:500 calc(13px*var(--fs)) Poppins,Arial;display:flex;gap:12px;align-items:center}
-.rp .cheer b{color:#f18f22;font-size:22px;line-height:1}
-.rp .grp{display:flex;align-items:flex-end;gap:14px;height:120px;border-bottom:1.5px solid #c9d1e4;padding:0 6px}
+.rp .cheer{background:#14295e;color:#fff;border-radius:12px;padding:12px 16px;font:500 calc(13px*var(--fs)) Poppins,Arial;display:flex;gap:12px;align-items:center}
+.rp .cheer b{color:#e3b04b;font-size:22px;line-height:1}
+.rp .grp{display:flex;align-items:flex-end;gap:8px;height:120px;border-bottom:1.5px solid #c9d1e4;padding:0 6px}
 .rp .grp .g{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:3px;height:100%}
-.rp .grp .g i{width:14px;border-radius:3px 3px 0 0;position:relative}
+.rp .grp .g i{width:13px;border-radius:3px 3px 0 0;position:relative}
 .rp .grp .g i em{position:absolute;top:-14px;left:50%;transform:translateX(-50%);font-style:normal;font-size:9px;font-weight:700;color:#33405e}
-.rp .grpn{display:flex;gap:14px;padding:0 6px;margin-top:4px}
+.rp .grpn{display:flex;gap:8px;padding:0 6px;margin-top:4px}
 .rp .grpn span{flex:1;text-align:center;font-size:9.5px;color:#55607a;line-height:1.2}
 .rp .big3{display:flex;align-items:center;gap:12px}
 .rp .big3 .m{flex:1;text-align:center;border:1px solid #e3e7f0;border-radius:12px;padding:10px 6px}
-.rp .big3 .m b{display:block;font:700 28px Poppins;color:#0f1f4b}
+.rp .big3 .m b{display:block;font:700 28px Poppins;color:#14295e}
 .rp .big3 .m span{font-size:11px;color:#55607a}
-.rp .big3 .m.last{background:#0f1f4b}
-.rp .big3 .m.last b{color:#f18f22}.rp .big3 .m.last span{color:#c8d2f0}
-.rp .big3 .ar{font:700 20px Poppins;color:#f18f22}
+.rp .big3 .m.last{background:#14295e}
+.rp .big3 .m.last b{color:#e3b04b}.rp .big3 .m.last span{color:#c8d2f0}
+.rp .big3 .ar{font:700 20px Poppins;color:#e3b04b}
 .rp .sc{display:inline-block;width:26px;height:22px;line-height:22px;text-align:center;border-radius:6px;font-weight:700;color:#fff;font-size:11.5px}
 .rp .rd{display:flex;align-items:center;gap:10px;margin:5px 0}
 .rp .rd .l{width:170px;font-size:calc(11.5px*var(--fs))}
 .rp .rd .rdseg{flex:1;display:flex;gap:4px}
 .rp .rd .rdseg i{flex:1;height:14px;border-radius:4px;background:#eef1f7}
 .rp .rd .w{width:96px;text-align:right;font-weight:700;font-size:11.5px}
-.rp .plan td:first-child{font-weight:700;color:#d8740a;white-space:nowrap;width:60px}
+.rp .plan td:first-child{font-weight:700;color:#9a6c10;white-space:nowrap;width:60px}
 .rp .muted{color:#7a849c;font-size:calc(10.5px*var(--fs))}
 .rp ul.dots{margin:0;padding-left:18px}.rp ul.dots li{margin:3px 0}
 `;
@@ -171,11 +177,11 @@ const CSS = `
 /* ---------- building blocks ---------- */
 function header(r, st, page, pages, sub) {
   const title = r.mock === 3 ? "Final Mock Report" : `Mock ${r.mock} Report`;
-  return `<div class="hd"><img src="logo.png" alt=""><div class="t"><b>INTERVIEW LAB · ${esc(title.toUpperCase())}</b><span>Page ${page} of ${pages} · ${esc(sub)}</span></div></div><div class="accent"></div>
+  return `<div class="hd"><div class="br"><img src="logo.png" alt=""><div><b>Interview Lab</b><span>Naveen Selvaraj · Learning &amp; Development</span></div></div><div class="t"><b>${esc(title.toUpperCase())}</b><span>Page ${page} of ${pages} · ${esc(sub)}</span></div></div><div class="accent"></div>
   <div class="rwho"><div style="flex:1.5">Student<b>${esc(st.name || r.student)}</b></div><div style="flex:1.2">Roll number<b>${esc(st.roll || "-")}</b></div><div>Specialisation<b>${esc(st.spec || "-")}</b></div><div style="flex:2">Role applied for<b>${esc(r.role || "-")}${r.company && r.company !== "Not stated" ? " · " + esc(r.company) : ""}</b></div><div style="flex:.9">Date<b>${esc(st.date)}</b></div><div style="flex:.9">Interview time<b>${esc(st.time || "Not timed")}</b></div></div>`;
 }
 function footer(page, pages, r) {
-  return `<div class="ft"><span>Interview Lab · Presidency University · Questions asked: ${esc(r.questions_asked)}${r.jd_changed ? " · New job description" : ""} · Answers that looked typed: ${esc(r.typed_suspected)}</span><span>AI scores are practice guidance · ${page}/${pages}</span></div>`;
+  return `<div class="ft"><span>Interview Lab · L&amp;D, Naveen Selvaraj · Questions asked: ${esc(r.questions_asked)}${r.jd_changed ? " · New job description" : ""} · Answers that looked typed: ${esc(r.typed_suspected)}</span><span>AI scores are practice guidance · ${page}/${pages}</span></div>`;
 }
 function scoreBars(r) {
   return AREAS.map(([k, l]) => { const s = r.scores[k][0]; return `<div class="sbar"><span class="l">${esc(l)}</span><span class="tr"><i style="width:${s * 20}%;background:${shade(s)}"></i></span><span class="v">${s}/5</span></div>`; }).join("");
@@ -188,25 +194,25 @@ function drawRings(root) {
     const g = c.getContext("2d"), w = c.width, t = num(c.dataset.total), col = c.dataset.color;
     g.clearRect(0, 0, w, w); g.lineWidth = w * 0.1; g.lineCap = "round";
     g.strokeStyle = "#eef1f7"; g.beginPath(); g.arc(w / 2, w / 2, w * 0.4, 0, Math.PI * 2); g.stroke();
-    g.strokeStyle = col; g.beginPath(); g.arc(w / 2, w / 2, w * 0.4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (t / 35)); g.stroke();
-    g.fillStyle = "#0f1f4b"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.strokeStyle = col; g.beginPath(); g.arc(w / 2, w / 2, w * 0.4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (t / 40)); g.stroke();
+    g.fillStyle = "#14295e"; g.textAlign = "center"; g.textBaseline = "middle";
     g.font = `700 ${w * 0.25}px Poppins, Arial`; g.fillText(String(t), w / 2, w / 2 - w * 0.04);
-    g.fillStyle = "#55607a"; g.font = `500 ${w * 0.1}px Inter, Arial`; g.fillText("out of 35", w / 2, w / 2 + w * 0.15);
+    g.fillStyle = "#55607a"; g.font = `500 ${w * 0.1}px Inter, Arial`; g.fillText("out of 40", w / 2, w / 2 + w * 0.15);
   });
   root.querySelectorAll("canvas.linec").forEach(c => {
     const vals = JSON.parse(c.dataset.vals), g = c.getContext("2d"), W = c.width, H = c.height, p = 50;
     g.clearRect(0, 0, W, H);
     g.strokeStyle = "#e3e7f0"; g.lineWidth = 2; g.fillStyle = "#7a849c"; g.font = "500 20px Inter, Arial"; g.textAlign = "right"; g.textBaseline = "middle";
-    for (const y of [7, 14, 21, 28, 35]) { const yy = H - p - (y - 7) / 28 * (H - 2 * p); g.beginPath(); g.moveTo(p + 10, yy); g.lineTo(W - 30, yy); g.stroke(); g.fillText(String(y), p, yy); }
-    const pts = vals.map((v, i) => [p + 60 + i * ((W - p - 120) / Math.max(1, vals.length - 1)), v == null ? null : H - p - (v - 7) / 28 * (H - 2 * p)]);
-    g.strokeStyle = "#f18f22"; g.lineWidth = 6; g.beginPath(); let started = false;
+    for (const y of [8, 16, 24, 32, 40]) { const yy = H - p - (y - 8) / 32 * (H - 2 * p); g.beginPath(); g.moveTo(p + 10, yy); g.lineTo(W - 30, yy); g.stroke(); g.fillText(String(y), p, yy); }
+    const pts = vals.map((v, i) => [p + 60 + i * ((W - p - 120) / Math.max(1, vals.length - 1)), v == null ? null : H - p - (v - 8) / 32 * (H - 2 * p)]);
+    g.strokeStyle = "#e3b04b"; g.lineWidth = 6; g.beginPath(); let started = false;
     pts.forEach(([x, y]) => { if (y == null) return; if (!started) { g.moveTo(x, y); started = true; } else g.lineTo(x, y); }); g.stroke();
     g.textAlign = "center";
     pts.forEach(([x, y], i) => {
       g.fillStyle = "#55607a"; g.font = "600 22px Inter, Arial"; g.fillText(`Mock ${i + 1}`, x, H - p + 28);
       if (y == null) return;
-      g.fillStyle = i === pts.length - 1 ? "#f18f22" : "#0f1f4b"; g.beginPath(); g.arc(x, y, 13, 0, Math.PI * 2); g.fill();
-      g.fillStyle = "#0f1f4b"; g.font = "700 26px Poppins, Arial"; g.fillText(String(vals[i]), x, y - 34);
+      g.fillStyle = i === pts.length - 1 ? "#e3b04b" : "#14295e"; g.beginPath(); g.arc(x, y, 13, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#14295e"; g.font = "700 26px Poppins, Arial"; g.fillText(String(vals[i]), x, y - 34);
     });
   });
 }
@@ -253,7 +259,7 @@ function page1(r, st, pages) {
   <div class="ptitle"><span class="chip">Page 1</span><h2>What you did well</h2></div>
   <div class="row">
     <div class="box" style="flex:0 0 250px"><h4><i></i>Your score</h4><div class="badge">${ringCanvas(r.total, lc)}<div><div class="lvl" style="color:${lc}">${esc(lv)}</div><div class="muted">Building · Getting there · Strong · Interview-ready</div></div></div></div>
-    <div class="box"><h4><i></i>Your 7 areas</h4>${scoreBars(r)}</div>
+    <div class="box"><h4><i></i>Your 8 areas</h4>${scoreBars(r)}</div>
   </div>
   <div class="box"><h4><i></i>You match this job</h4>${r.match.map(m => `<div class="tick"><span class="c">&#10003;</span><span>${esc(m)}</span></div>`).join("")}</div>
   <div class="box"><h4><i></i>Your best moments</h4>${r.best.map(b => `<div class="quote"><span class="q">${esc(b.q)}</span><p>"${esc(b.quote)}"</p><small>${esc(b.why)}</small></div>`).join("")}</div>
@@ -302,19 +308,19 @@ function f1(r, st, h) {
   const t = [h[1] && h[1].total, h[2] && h[2].total, r.total];
   const first = t.find(v => v != null);
   const delta = first != null ? r.total - first : null;
-  const cols = ["#b9c6e6", "#6d8bd0", "#f18f22"];
+  const cols = ["#b9c6e6", "#6d8bd0", "#e3b04b"];
   const grp = AREAS.map(([k]) => `<div class="g">${[h[1], h[2], { scores: Object.fromEntries(AREAS.map(([a]) => [a, r.scores[a][0]])) }].map((x, i) => x ? `<i style="height:${x.scores[k] * 20}%;background:${cols[i]}"><em>${x.scores[k]}</em></i>` : `<i style="height:0"></i>`).join("")}</div>`).join("");
   return `<div class="rp">${header(r, st, 1, 4, "Your journey")}<div class="body">
   <div class="ptitle"><span class="chip">Page 1</span><h2>Your journey across 3 mocks</h2></div>
-  <div class="big3">${t.map((v, i) => `<div class="m${i === 2 ? " last" : ""}"><b>${v == null ? "-" : v}</b><span>Mock ${i + 1} · out of 35</span></div>${i < 2 ? '<span class="ar">&#10140;</span>' : ""}`).join("")}
+  <div class="big3">${t.map((v, i) => `<div class="m${i === 2 ? " last" : ""}"><b>${v == null ? "-" : v}</b><span>Mock ${i + 1} · out of 40</span></div>${i < 2 ? '<span class="ar">&#10140;</span>' : ""}`).join("")}
   <div class="m" style="flex:1.1;background:#e6f5ee;border-color:#bfe3d2"><b style="color:#12805c">${delta == null ? "-" : (delta > 0 ? "+" : "") + delta}</b><span>points since your first mock</span></div></div>
   <div class="row" style="margin-top:14px">
     <div class="box" style="flex:1"><h4><i></i>Total score, mock by mock</h4><canvas class="linec" width="640" height="380" style="width:320px;height:190px" data-vals='${JSON.stringify(t)}'></canvas></div>
     <div class="box" style="flex:1.05"><h4><i></i>Where you stand now</h4>${scoreBars(r)}</div>
   </div>
-  <div class="box"><h4><i></i>Your 7 areas in each mock</h4><div class="grp" style="margin-top:16px">${grp}</div><div class="grpn">${AREAS.map(([, l]) => `<span>${esc(l)}</span>`).join("")}</div>
+  <div class="box"><h4><i></i>Your 8 areas in each mock</h4><div class="grp" style="margin-top:16px">${grp}</div><div class="grpn">${AREAS.map(([, l]) => `<span>${esc(l)}</span>`).join("")}</div>
   <div class="legend"><span><i style="background:${cols[0]}"></i>Mock 1</span><span><i style="background:${cols[1]}"></i>Mock 2</span><span><i style="background:${cols[2]}"></i>Mock 3</span>${!h[1] || !h[2] ? '<span class="muted">A missing bar means that mock\'s result was not available.</span>' : ""}</div></div>
-  <div class="box" style="background:#f6f8fc"><h4><i></i>In one line</h4><p style="margin:0;font:500 calc(14px*var(--fs)) Poppins,Arial;color:#0f1f4b">${esc(r.verdict)}</p></div>
+  <div class="box" style="background:#f6f8fc"><h4><i></i>In one line</h4><p style="margin:0;font:500 calc(14px*var(--fs)) Poppins,Arial;color:#14295e">${esc(r.verdict)}</p></div>
   </div>${footer(1, 4, r)}</div>`;
 }
 function scChip(v) { return v ? `<span class="sc" style="background:${shade(v)}">${v}</span>` : `<span class="sc" style="background:#e3e7f0;color:#7a849c">-</span>`; }
@@ -337,7 +343,7 @@ function f3(r, st) {
   <div class="ptitle"><span class="chip">Page 3</span><h2>Still to work on</h2></div>
   <div class="row">
     <div class="box"><h4><i></i>Not there yet</h4>${arr(r.stayed).slice(0, 3).map(x => `<div class="lift"><span class="s" style="font-size:18px">&#8635;</span><div>${esc(x)}</div></div>`).join("")}</div>
-    <div class="box"><h4><i></i>New under pressure</h4>${arr(r.new_issues).slice(0, 2).map(x => `<div class="lift" style="background:#eaf0ff;border-color:#c9d6f5"><span class="s" style="background:#1b3270;font-size:18px">!</span><div>${esc(x)}</div></div>`).join("")}</div>
+    <div class="box"><h4><i></i>New under pressure</h4>${arr(r.new_issues).slice(0, 2).map(x => `<div class="lift" style="background:#eaf0ff;border-color:#c9d6f5"><span class="s" style="background:#1f3f8f;color:#fff;font-size:18px">!</span><div>${esc(x)}</div></div>`).join("")}</div>
   </div>
   <div class="box"><h4><i></i>Biggest lifts possible</h4>${liftsHtml(r)}</div>
   <div class="box"><h4><i></i>Mock 3 answers: length and focus</h4>${lengths(r)}${lenSummary(r)}</div>

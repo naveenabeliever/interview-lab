@@ -48,10 +48,11 @@ document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", 
 window.addEventListener("popstate", () => go(location.hash.slice(1), false));
 
 /* ---------- student details ---------- */
+const AVATAR = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#eaf0ff"/><path d="M8 37c1.5-7 6.5-10 12-10s10.5 3 12 10" fill="#1f3f8f"/><path d="M15.5 27.5 20 33l4.5-5.5" fill="#fff"/><circle cx="20" cy="17.5" r="6.5" fill="#f2c9a0"/><path d="M13.5 16.5c0-4.5 3-7 6.5-7s6.5 2.5 6.5 7c-1.2-2-3.4-3.2-6.5-3.2s-5.3 1.2-6.5 3.2z" fill="#2b2b3a"/><path d="M9 9.5 20 5l11 4.5-11 4.5z" fill="#14295e"/><path d="M28 10.5v5" stroke="#e3b04b" stroke-width="1.6" stroke-linecap="round"/><circle cx="28" cy="16" r="1.3" fill="#e3b04b"/></svg>';
 let afterDetails = null;
 function renderWho() {
   const st = LS.get("student", null);
-  $("whoAv").textContent = st ? st.name.trim().charAt(0).toUpperCase() : "?";
+  $("whoAv").innerHTML = AVATAR;
   $("whoName").textContent = st ? `${st.name.split(" ")[0]} · ${st.roll}` : "Add your details";
 }
 function askDetails(then) {
@@ -84,7 +85,7 @@ function renderHome() {
   $("homeRingTxt").textContent = `${done}/${before.length}`;
   $("homeRingSub").textContent = done === before.length ? "Before the interview set complete" : "Before the interview set";
   const res = LS.get("results", {});
-  $("homeMocks").innerHTML = [1, 2, 3].map(m => `<div class="mockDot${res[m] ? " done" : ""}"><b>Mock ${m}</b>${res[m] ? `${res[m].total}/35` : "Not yet"}</div>`).join("");
+  $("homeMocks").innerHTML = [1, 2, 3].map(m => `<div class="mockDot${res[m] ? " done" : ""}"><b>Mock ${m}</b>${res[m] ? `${res[m].total}/40` : "Not yet"}</div>`).join("");
 }
 
 /* ---------- learn ---------- */
@@ -170,7 +171,7 @@ const MOCKINFO = {
 function renderMock() {
   const res = LS.get("results", {});
   if (!renderMock.init) { const n = [1, 2, 3].find(m => !res[m]) || 3; mock = n; renderMock.init = true; }
-  $("mockPick").innerHTML = [1, 2, 3].map(m => `<button class="mp" aria-pressed="${m === mock}" data-m="${m}"><span class="st">${res[m] ? `<span class="pill good">&#10003; ${res[m].total}/35</span>` : m === mock ? '<span class="pill acc">Selected</span>' : ""}</span><span class="k">Mock ${m} of 3</span><h3>${MOCKINFO[m][0]}</h3><p>${MOCKINFO[m][1]}</p></button>`).join("");
+  $("mockPick").innerHTML = [1, 2, 3].map(m => `<button class="mp" aria-pressed="${m === mock}" data-m="${m}"><span class="st">${res[m] ? `<span class="pill good">&#10003; ${res[m].total}/40</span>` : m === mock ? '<span class="pill acc">Selected</span>' : ""}</span><span class="k">Mock ${m} of 3</span><h3>${MOCKINFO[m][0]}</h3><p>${MOCKINFO[m][1]}</p></button>`).join("");
   $("mockPick").querySelectorAll(".mp").forEach(b => b.onclick = () => { mock = Number(b.dataset.m); resetReport(); renderMock(); });
   const inp = LS.get("inputs", {});
   if (!$("resume").value && inp.resume) $("resume").value = inp.resume;
@@ -183,7 +184,7 @@ function renderMock() {
   const have = need.filter(m => res[m]), miss = need.filter(m => !res[m]);
   $("earlierBox").classList.toggle("hide", mock === 1);
   $("uploadHint").classList.toggle("hide", !miss.length);
-  if (mock > 1) $("earlierBox").innerHTML = (have.length ? `<b>&#10003; Found on this laptop:</b> ${have.map(m => `Mock ${m} result (${res[m].total}/35)`).join(", ")}. It goes into your prompt automatically.` : "") +
+  if (mock > 1) $("earlierBox").innerHTML = (have.length ? `<b>&#10003; Found on this laptop:</b> ${have.map(m => `Mock ${m} result (${res[m].total}/40)`).join(", ")}. It goes into your prompt automatically.` : "") +
     (miss.length ? `${have.length ? "<br>" : ""}<b>Not found on this laptop: ${miss.map(m => `Mock ${m}`).join(" and ")}.</b> When you paste the prompt into Claude, also attach your ${miss.map(m => `Mock ${m}`).join(" and ")} report PDF${miss.length > 1 ? "s" : ""}. Claude reads your earlier results from them.` : "");
   const t = LS.get("timer", {})[mock];
   showTime(t ? t.secs : 0);
@@ -251,7 +252,7 @@ $("makeReport").onclick = () => needDetails(async () => {
   curResult = { r, info };
   $("dlReport").classList.remove("hide");
   $("repMsg").className = "status ok";
-  $("repMsg").textContent = `Your Mock ${r.mock} report is ready: ${r.total}/35. Check it below, then click Download PDF.`;
+  $("repMsg").textContent = `Your Mock ${r.mock} report is ready: ${r.total}/40. Check it below, then click Download PDF.`;
   $("sl4").classList.add("done");
   track("mock", "mock" + r.mock, r.total, { mins: t ? Math.round(t.secs / 60) : null, questions: r.questions_asked, typed: r.typed_suspected });
   renderHome(); renderMock();
