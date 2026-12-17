@@ -145,6 +145,7 @@ $("tabSignup").onclick = () => { const n = $("stName").value, r = $("stRoll").va
 $("dmCancel").onclick = () => $("detailsModal").classList.add("hide");
 $("dmLogout").onclick = () => { flush(); SS.set("auth", null); $("detailsModal").classList.add("hide"); renderWho(); openAuth("login"); };
 $("pwEye").onclick = () => { const t = $("stPw").type === "password"; $("stPw").type = $("stPw2").type = t ? "text" : "password"; $("pwEye").textContent = t ? "Hide" : "Show"; };
+$("stRoll").addEventListener("input", () => { const el = $("stRoll"), pos = el.selectionStart, v = el.value.toUpperCase().replace(/[^A-Z0-9\/-]/g, ""); if (v !== el.value) { const cut = el.value.slice(0, pos).toUpperCase().replace(/[^A-Z0-9\/-]/g, "").length; el.value = v; el.setSelectionRange(cut, cut); } });
 ["stName", "stRoll", "stPw", "stPw2"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") $("dmSave").click(); }));
 const PROGRESS_KEYS = ["watch", "pos", "results", "pastes", "inputs", "timer", "where", "queue", "dirty"];
 function becomeStudent(st, pw, data) {

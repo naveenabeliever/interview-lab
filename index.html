@@ -177,7 +177,7 @@
     <h2 id="dmTitle">Log in</h2>
     <p class="soft" id="dmIntro" style="margin:0">Enter your full name, roll number and password.</p>
     <div id="fName"><label for="stName">Full name (as in college records)</label><input id="stName" autocomplete="off"></div>
-    <div id="fRoll"><label for="stRoll">Roll number</label><input id="stRoll" autocomplete="off"></div>
+    <div id="fRoll"><label for="stRoll">Roll number</label><input id="stRoll" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase" placeholder="e.g. 20231MBA0456"></div>
     <div id="fSpec"><label for="stSpec">Specialisation</label>
     <select id="stSpec"><option value="">Choose</option><option>Finance</option><option>Business Analytics</option><option>Finance and Business Analytics</option></select></div>
     <div id="fPw"><label for="stPw">Password <span class="soft" id="pwHint" style="font-weight:400">(at least 6 characters)</span></label><div class="pwRow"><input id="stPw" type="password" autocomplete="off"><button type="button" class="eye" id="pwEye" aria-label="Show password">Show</button></div></div>
@@ -207,6 +207,6 @@
 <script src="config.js?v=3"></script>
 <script src="prompts.js?v=2"></script>
 <script src="report.js?v=2"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
