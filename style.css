@@ -130,6 +130,11 @@ a{color:var(--navy2)}
 .modal{position:fixed;inset:0;z-index:50;background:rgba(7,13,35,.82);display:grid;place-items:center;padding:24px}
 .modalBox{background:#fff;border-radius:20px;max-width:1040px;width:100%;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.4);max-height:calc(100vh - 48px);overflow-y:auto}
 .modalBox video{display:block;width:100%;background:#000;aspect-ratio:16/9}
+.subBox{max-width:440px;padding:34px 30px 28px;text-align:center}
+.subBox h2{margin:10px 0 8px;color:#12805c}
+.subBox p{margin:0 0 20px;color:var(--ink)}
+.subTick{width:72px;height:72px;border-radius:50%;background:#12805c;color:#fff;font-size:40px;line-height:72px;margin:0 auto}
+.btn.sent{background:#12805c !important;color:#fff !important;border-color:#12805c !important}
 .modalBar{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:16px 22px;flex-wrap:wrap}
 .modalBar h3{margin:0}
 .formBox{max-width:460px;padding:28px}

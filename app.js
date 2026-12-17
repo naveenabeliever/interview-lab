@@ -153,7 +153,7 @@ $("pwEye").onclick = () => { const t = $("stPw").type === "password"; $("stPw").
 })));
 $("stRoll").addEventListener("input", () => { const el = $("stRoll"), pos = el.selectionStart, v = el.value.toUpperCase().replace(/[^A-Z0-9\/-]/g, ""); if (v !== el.value) { const cut = el.value.slice(0, pos).toUpperCase().replace(/[^A-Z0-9\/-]/g, "").length; el.value = v; el.setSelectionRange(cut, cut); } });
 ["stName", "stRoll", "stPw", "stPw2"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") $("dmSave").click(); }));
-const PROGRESS_KEYS = ["watch", "pos", "results", "pastes", "inputs", "timer", "codes", "links", "where", "queue", "dirty"];
+const PROGRESS_KEYS = ["watch", "pos", "results", "pastes", "inputs", "timer", "codes", "links", "submitted", "where", "queue", "dirty"];
 function becomeStudent(st, pw, data) {
   const old = LS.get("student", null);
   if (!old || old.roll !== st.roll) { // someone else used this laptop before: start clean
@@ -429,14 +429,21 @@ $("makeReport").onclick = () => needDetails(async () => {
   curResult = { r, info };
   $("dlReport").classList.remove("hide");
   $("repMsg").className = "status ok";
-  $("repMsg").textContent = `Your Mock ${r.mock} report is ready: ${r.total}/40. Check it below, then click Download PDF.`;
+  $("repMsg").textContent = `Your Mock ${r.mock} report is ready: ${r.total}/40. Check it below, then click Submit to trainer.`;
   $("sl4").classList.add("done");
   if (!already) {
     track("mock", "mock" + r.mock, r.total, { mins, code: r.code, prompt_at: att.at, questions: r.questions_asked, typed: r.integrity.typed, ai: r.integrity.ai_like, help: r.integrity.help_requests, note: r.integrity.note, scores: Object.fromEntries(Object.entries(r.scores).map(([k, v]) => [k, v[0]])) });
   }
   renderHome(); renderMock();
-  sendReport();
+  const subd = (LS.get("submitted", {})[r.mock] === r.code);
+  setSubmitBtn(subd);
+  $("sendMsg").className = "status " + (subd ? "ok" : "warn");
+  $("sendMsg").textContent = subd ? `✓ This Mock ${r.mock} report is already submitted to your trainer.` : `Not submitted yet. Click "Submit to trainer" to send your report and chat link.`;
 });
+function setSubmitBtn(done) {
+  const b = $("sendReport"); b.classList.remove("hide"); b.disabled = !!done; b.classList.toggle("sent", !!done);
+  b.lastChild.textContent = done ? "Submitted ✓" : "Submit to trainer";
+}
 function cleanChatLink(v) {
   const m = String(v || "").trim().match(/^(?:https?:\/\/)?(?:www\.)?claude\.ai\/share\/([A-Za-z0-9-]{8,80})\/?(?:[?#].*)?$/);
   return m ? "https://claude.ai/share/" + m[1] : "";
@@ -447,9 +454,9 @@ async function sendReport() {
   if (!curResult || sending) return;
   const a = authNow(), r = curResult.r;
   if (!C.trackUrl || !a) return;
-  sending = true; $("sendReport").classList.add("hide");
+  sending = true; $("sendReport").disabled = true;
   const say = (cls, t) => { $("sendMsg").className = "status " + cls; $("sendMsg").textContent = t; };
-  say("", "Sending your report and chat link to your trainer. Please keep this page open...");
+  say("", "Submitting your report and chat link. Please keep this page open, it takes about 10 to 20 seconds...");
   try {
     if (!curResult.pdf) curResult.pdf = await window.buildReportPdf($("reportStage"), r, curResult.info);
     const pdf64 = curResult.pdf.output("datauristring").split(",")[1];
@@ -463,14 +470,20 @@ async function sendReport() {
         if (!ok) await new Promise(x => setTimeout(x, 2500));
       }
     }
-    if (ok) say("ok", `✓ Sent to your trainer: your Mock ${r.mock} report and chat link. Also click Download PDF to keep your own copy.`);
-    else { say("warn", "Your report could not be sent yet (slow or no internet). Check your connection and click \"Send to trainer again\"."); $("sendReport").classList.remove("hide"); }
+    if (ok) {
+      const sb = LS.get("submitted", {}); sb[r.mock] = r.code; LS.set("submitted", sb);
+      setSubmitBtn(true);
+      say("ok", `✓ Submitted: your Mock ${r.mock} report and chat link reached your trainer. Also click Download PDF to keep your own copy.`);
+      $("smText").textContent = `Your Mock ${r.mock} report (${r.total}/40) and Claude chat link have reached your trainer, ${new Date().toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}. Mock code ${r.code}.`;
+      $("subModal").classList.remove("hide"); $("smOk").focus();
+    } else { setSubmitBtn(false); say("warn", "Not submitted yet (slow or no internet). Check your connection and click \"Submit to trainer\" again."); }
   } catch (e) {
-    say("warn", "Your report could not be sent (" + e.message + "). Click \"Send to trainer again\"."); $("sendReport").classList.remove("hide");
+    setSubmitBtn(false); say("warn", "Not submitted (" + e.message + "). Click \"Submit to trainer\" again.");
   }
   sending = false;
 }
 $("sendReport").onclick = () => sendReport();
+$("smOk").onclick = () => $("subModal").classList.add("hide");
 $("dlReport").onclick = async () => {
   if (!curResult) return;
   $("dlReport").disabled = true; $("repMsg").className = "status"; $("repMsg").textContent = "Making your PDF. This takes a few seconds...";

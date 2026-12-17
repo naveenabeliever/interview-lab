@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 
@@ -152,10 +152,10 @@
           <textarea id="resultPaste" placeholder='{"lab": "IL1", "mock": 1, ...}' style="min-height:130px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px"></textarea>
           <label for="chatLink" style="display:block;margin-top:14px;font-weight:600">Your Claude chat link for this mock</label>
           <input id="chatLink" type="url" autocomplete="off" spellcheck="false" placeholder="https://claude.ai/share/..." style="width:100%">
-          <p class="soft" style="margin:6px 0 0;font-size:14px">In Claude: <b>Share</b> (top right) → change <b>Only people invited</b> to <b>Anyone with the link</b> → <b>Save</b> → <b>Copy link</b>, and paste it here. If you skip "Anyone with the link", your trainer cannot open it and the mock may not be counted. Your report and this link are sent to your trainer automatically.</p>
+          <p class="soft" style="margin:6px 0 0;font-size:14px">In Claude: <b>Share</b> (top right) → change <b>Only people invited</b> to <b>Anyone with the link</b> → <b>Save</b> → <b>Copy link</b>, and paste it here. If you skip "Anyone with the link", your trainer cannot open it and the mock may not be counted. After your report appears, click <b>Submit to trainer</b> and wait for the "Submitted" message.</p>
           <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px">
             <button class="btn acc" id="makeReport">Make my report</button>
-            <button class="btn hide" id="sendReport">Send to trainer again</button>
+            <button class="btn acc hide" id="sendReport"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>Submit to trainer</button>
             <button class="btn hide" id="dlReport"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Download PDF</button>
           </div>
           <p class="status" id="sendMsg" aria-live="polite"></p>
@@ -168,6 +168,16 @@
 </section>
 
 <footer class="foot"><div class="container"><span>Interview Lab · Created by Naveen Selvaraj, Learning &amp; Development · MBA placement preparation</span><span>Your resume and answers stay on your own device and in your own Claude chat.</span></div></footer>
+
+<!-- submitted pop-up -->
+<div class="modal hide" id="subModal" role="dialog" aria-modal="true" aria-labelledby="smTitle">
+  <div class="modalBox subBox">
+    <div class="subTick">&#10003;</div>
+    <h2 id="smTitle">Submitted</h2>
+    <p id="smText"></p>
+    <button class="btn acc" id="smOk">OK</button>
+  </div>
+</div>
 
 <!-- details modal -->
 <div class="modal hide" id="detailsModal" role="dialog" aria-modal="true" aria-labelledby="dmTitle">
@@ -206,6 +216,6 @@
 <script src="config.js?v=3"></script>
 <script src="prompts.js?v=4"></script>
 <script src="report.js?v=5"></script>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>
