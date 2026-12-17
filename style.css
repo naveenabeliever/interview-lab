@@ -214,3 +214,4 @@ kbd{font:600 13px "Inter";background:#fff;border:1px solid #cfd6e6;border-bottom
 .agree input[type=checkbox]{width:24px;height:24px;min-width:24px;margin:0;accent-color:#14295e;cursor:pointer}
 .agree:has(input:checked){background:#eaf6ef;border-color:#3a9a6a}
 #stRoll::placeholder{text-transform:none}
+.btn.copied{background:#12805c !important;color:#fff !important;border-color:#12805c !important}

@@ -28,7 +28,7 @@ let flushing = false;
 function stateBody() {
   const st = authNow();
   if (!st || !LS.get("dirty", 0)) return null;
-  return { roll: st.roll, name: st.name, data: { watch: LS.get("watch", {}), pos: LS.get("pos", {}), results: LS.get("results", {}) } };
+  return { roll: st.roll, name: st.name, data: { watch: LS.get("watch", {}), pos: LS.get("pos", {}), results: LS.get("results", {}), codes: LS.get("codes", {}) } };
 }
 function markDirty(now) { LS.set("dirty", 1); clearTimeout(markDirty.h); markDirty.h = setTimeout(flush, now ? 50 : 4000); }
 function mergeIn(d) {
@@ -37,7 +37,9 @@ function mergeIn(d) {
   Object.keys(d.watch || {}).forEach(k => { w[k] = Math.max(Number(w[k]) || 0, Number(d.watch[k]) || 0); });
   Object.keys(d.pos || {}).forEach(k => { if (!(k in pos)) pos[k] = d.pos[k]; });
   Object.keys(d.results || {}).forEach(m => { const x = d.results[m], y = res[m]; if (x && (!y || String(x.made_at || "") > String(y.made_at || ""))) res[m] = x; });
-  LS.set("watch", w); LS.set("pos", pos); LS.set("results", res);
+  const codes = LS.get("codes", {});
+  Object.keys(d.codes || {}).forEach(m => { const have = codes[m] || []; (d.codes[m] || []).forEach(x => { if (x && x.code && !have.some(y => y.code === x.code)) have.push(x); }); codes[m] = have; });
+  LS.set("watch", w); LS.set("pos", pos); LS.set("results", res); LS.set("codes", codes);
   return { videos: Object.values(w).filter(v => v >= C.watchedAt).length, mocks: Object.keys(res).length };
 }
 async function fetchState(a) {
@@ -151,7 +153,7 @@ $("pwEye").onclick = () => { const t = $("stPw").type === "password"; $("stPw").
 })));
 $("stRoll").addEventListener("input", () => { const el = $("stRoll"), pos = el.selectionStart, v = el.value.toUpperCase().replace(/[^A-Z0-9\/-]/g, ""); if (v !== el.value) { const cut = el.value.slice(0, pos).toUpperCase().replace(/[^A-Z0-9\/-]/g, "").length; el.value = v; el.setSelectionRange(cut, cut); } });
 ["stName", "stRoll", "stPw", "stPw2"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") $("dmSave").click(); }));
-const PROGRESS_KEYS = ["watch", "pos", "results", "pastes", "inputs", "timer", "where", "queue", "dirty"];
+const PROGRESS_KEYS = ["watch", "pos", "results", "pastes", "inputs", "timer", "codes", "where", "queue", "dirty"];
 function becomeStudent(st, pw, data) {
   const old = LS.get("student", null);
   if (!old || old.roll !== st.roll) { // someone else used this laptop before: start clean
@@ -312,11 +314,10 @@ document.addEventListener("keydown", e => {
 /* ---------- mock room ---------- */
 let mock = 1;
 const MOCKINFO = {
-  1: ["Foundation", "Up to 20 questions, about 25 to 35 minutes. A friendly HR-style round on your resume, motivation and the basics."],
-  2: ["Depth", "Up to 20 questions, about 25 to 35 minutes. Deeper resume questions, a short case, and questions on your Mock 1 weak spots."],
-  3: ["Final panel", "22 to 25 questions, about 35 to 45 minutes. A real panel with mild pressure. Your final 4-page report compares all three mocks."]
+  1: ["Foundation", "Up to 20 questions. A friendly HR-style round on your resume, motivation and the basics."],
+  2: ["Depth", "Up to 20 questions. Deeper resume questions, a short case, and questions on your Mock 1 weak spots."],
+  3: ["Final panel", "22 to 25 questions. A real panel with mild pressure. Your final 4-page report compares all three mocks."]
 };
-const MOCKTIME = { 1: "25 to 35", 2: "25 to 35", 3: "35 to 45" };
 function renderMock() {
   const res = LS.get("results", {});
   if (!renderMock.init) { const n = [1, 2, 3].find(m => !res[m]) || 3; mock = [1, 2, 3].includes(WHERE.mock) ? WHERE.mock : n; renderMock.init = true; }
@@ -338,12 +339,6 @@ function renderMock() {
   const pastes = LS.get("pastes", {});
   $("resultPaste").value = pastes[mock] || "";
   $("resultPaste").placeholder = `Paste your Mock ${mock} result from Claude here: the whole block that starts with {"lab": "IL1", "mock": ${mock}, ...`;
-  const span = MOCKTIME[mock];
-  $("sitTime").textContent = `${span} minutes, in one sitting.`;
-  const t = LS.get("timer", {})[mock];
-  if (!tRun) $("tNote").textContent = t ? `Saved: ${fmt(t.secs)} minutes. This time is printed on your report.` : `Start when you say "Ready". Expect about ${span} minutes for Mock ${mock}.`;
-  showTime(t ? t.secs : 0);
-  $("tStart").disabled = !!(tRun); $("tStop").disabled = !tRun;
   $("sl4").classList.toggle("done", !!res[mock]);
 }
 $("resultPaste").addEventListener("input", () => { const p = LS.get("pastes", {}); p[mock] = $("resultPaste").value; LS.set("pastes", p); });
@@ -355,7 +350,9 @@ $("copyPrompt").onclick = () => needDetails(async () => {
   if (jd.length < 150) { $("copyMsg").className = "status warn"; $("copyMsg").textContent = "Please paste the full job description in Step 2 first."; $("jd").focus(); return; }
   const st = LS.get("student", {}), res = LS.get("results", {});
   const earlier = mock === 1 ? [] : (mock === 2 ? [res[1]] : [res[1], res[2]]).filter(Boolean);
-  const text = window.buildPrompt(mock, { name: st.name, spec: st.spec, resume, jd, earlier, jdChanged: mock === 3 && $("jdChanged").checked });
+  const ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", rnd = crypto.getRandomValues(new Uint8Array(6));
+  const code = `IL${mock}-` + [...rnd].map(x => ABC[x % ABC.length]).join("");
+  const text = window.buildPrompt(mock, { name: st.name, spec: st.spec, resume, jd, earlier, code, jdChanged: mock === 3 && $("jdChanged").checked });
   let ok = false;
   try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
     const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
@@ -363,25 +360,14 @@ $("copyPrompt").onclick = () => needDetails(async () => {
   }
   $("copyMsg").className = "status " + (ok ? "ok" : "warn");
   $("copyMsg").textContent = ok ? `Mock ${mock} prompt copied. Now click Open Claude, paste it into a new chat and send.` : "Copy did not work in this browser. Please try Google Chrome.";
-  if (ok) { $("sl3").classList.add("done"); track("prompt", "mock" + mock, 1); }
+  if (ok) {
+    const codes = LS.get("codes", {}); (codes[mock] = codes[mock] || []).push({ code, at: new Date().toISOString() }); LS.set("codes", codes);
+    $("sl3").classList.add("done"); track("prompt", "mock" + mock, codes[mock].length, { code }); markDirty(true);
+    const btn = $("copyPrompt"); btn.classList.add("copied"); btn.lastChild.textContent = "Copied!";
+    clearTimeout(btn._t); btn._t = setTimeout(() => { btn.classList.remove("copied"); btn.lastChild.textContent = "Copy interview prompt"; }, 4000);
+    toast(`&#10003; Mock ${mock} interview prompt copied. Now click <b>Open Claude</b>, paste it into a new chat (Ctrl+V or Cmd+V) and send.`, 7000);
+  }
 });
-
-/* timer */
-let tRun = null, tBase = 0, tStartAt = 0;
-function fmt(s) { s = Math.round(s); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; }
-function showTime(s) { $("tDisp").textContent = fmt(s); }
-$("tStart").onclick = () => {
-  tBase = 0; tStartAt = Date.now();
-  tRun = setInterval(() => showTime((Date.now() - tStartAt) / 1000), 500);
-  $("tStart").disabled = true; $("tStop").disabled = false; $("tNote").textContent = "Timer running. Stop it when Claude says the interview has ended.";
-};
-$("tStop").onclick = () => {
-  clearInterval(tRun); tRun = null;
-  const secs = Math.round((Date.now() - tStartAt) / 1000);
-  const t = LS.get("timer", {}); t[mock] = { secs, at: new Date().toISOString() }; LS.set("timer", t);
-  showTime(secs); $("tStart").disabled = false; $("tStop").disabled = true;
-  $("tNote").textContent = `Saved: ${fmt(secs)} minutes. This time is printed on your report.`;
-};
 
 /* report */
 let curResult = null;
@@ -395,8 +381,15 @@ $("makeReport").onclick = () => needDetails(async () => {
     $("repMsg").textContent = `This is your Mock ${r.mock} result, but Mock ${mock} is selected at the top. Select Mock ${r.mock} first, or paste your Mock ${mock} result.`;
     return;
   }
-  const st = LS.get("student", {}), res = LS.get("results", {}), t = LS.get("timer", {})[r.mock];
-  const info = { name: st.name, roll: st.roll, spec: st.spec, date: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }), time: t ? `${Math.round(t.secs / 60)} min` : "" };
+  const st = LS.get("student", {}), res = LS.get("results", {});
+  const att = (LS.get("codes", {})[r.mock] || []).find(x => x.code === r.code);
+  if (!att) {
+    $("repMsg").className = "status warn";
+    $("repMsg").textContent = r.code ? `This result's mock code (${r.code}) does not match any Mock ${r.mock} prompt you copied from this page. Copy the prompt from Step 3, do the interview in a new Claude chat, and paste that result.` : `This result has no mock code. Copy the prompt from Step 3, do the interview in a new Claude chat, and paste that result.`;
+    return;
+  }
+  const mins = Math.max(0, Math.round((Date.now() - new Date(att.at).getTime()) / 60000));
+  const info = { name: st.name, roll: st.roll, spec: st.spec, date: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) };
   await window.reportFontsReady();
   const stage = $("reportStage");
   const local = {}; if (r.mock === 3) { if (res[1]) local[1] = res[1]; if (res[2]) local[2] = res[2]; }
@@ -408,13 +401,16 @@ $("makeReport").onclick = () => needDetails(async () => {
   $("previewWrap").classList.remove("hide");
   const fit = () => { const w = $("previewWrap").clientWidth - 44; const s = Math.min(1, w / 794); inner.style.transform = `scale(${s})`; inner.style.width = "794px"; inner.style.height = (inner.scrollHeight * s) + "px"; };
   inner.style.height = ""; fit(); window.onresize = fit;
-  r.made_at = new Date().toISOString(); res[r.mock] = r; LS.set("results", res); markDirty(true);
+  const already = !!(res[r.mock] && res[r.mock].reported === r.code); // count each attempt once, even if the report is made again
+  r.made_at = new Date().toISOString(); r.reported = r.code; res[r.mock] = r; LS.set("results", res); markDirty(true);
   curResult = { r, info };
   $("dlReport").classList.remove("hide");
   $("repMsg").className = "status ok";
   $("repMsg").textContent = `Your Mock ${r.mock} report is ready: ${r.total}/40. Check it below, then click Download PDF.`;
   $("sl4").classList.add("done");
-  track("mock", "mock" + r.mock, r.total, { mins: t ? Math.round(t.secs / 60) : null, questions: r.questions_asked, typed: r.typed_suspected });
+  if (!already) {
+    track("mock", "mock" + r.mock, r.total, { mins, code: r.code, prompt_at: att.at, questions: r.questions_asked, typed: r.integrity.typed, ai: r.integrity.ai_like, help: r.integrity.help_requests, note: r.integrity.note, scores: Object.fromEntries(Object.entries(r.scores).map(([k, v]) => [k, v[0]])) });
+  }
   renderHome(); renderMock();
 });
 $("dlReport").onclick = async () => {

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 
@@ -94,7 +94,7 @@
   <div class="pageHead"><div class="container" style="padding-bottom:64px">
     <span class="eyebrow">Mock Room</span>
     <h1>Three mock interviews with Claude</h1>
-    <p>One mock every second day works well. Mocks 1 and 2 take about 25 to 35 minutes of questions. Mock 3 has more questions and takes about 35 to 45 minutes. Allow a few extra minutes for your report.</p>
+    <p>One mock every second day works well. Each mock is one full interview with Claude, followed by your visual report. Keep about an hour free for each one, in one sitting.</p>
   </div></div>
   <div class="container">
     <div class="mockPick" id="mockPick"></div>
@@ -114,7 +114,7 @@
             <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 13l4 4L19 7"/></svg><span><b>A quiet room.</b> Fan off, door closed, phone on silent. Your voice should be loud and clear.</span></li>
             <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 13l4 4L19 7"/></svg><span><b>Test the mic.</b> In Claude, click the <b>microphone</b> in the message box and say "Good morning, I am ready." Allow the microphone if Chrome asks.</span></li>
             <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 13l4 4L19 7"/></svg><span><b>No mic button?</b> Click in the message box and press <kbd>Windows</kbd> + <kbd>H</kbd> on Windows, or press <kbd>fn</kbd> twice on a Mac, then speak.</span></li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 13l4 4L19 7"/></svg><span><b id="sitTime">25 to 35 minutes, in one sitting.</b> Do not stop halfway, and do not look up answers. Treat it like the real day.</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 13l4 4L19 7"/></svg><span><b>Keep about an hour free, in one sitting.</b> Do not stop halfway, and do not look up answers. Treat it like the real day.</span></li>
             <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 13l4 4L19 7"/></svg><span><b>Speak, never type.</b> Speak each answer, check the words quickly, then send. Do not fix grammar before sending. Mistakes are how you learn here.</span></li>
           </ul>
         </div>
@@ -134,22 +134,17 @@
           <h3><span class="tag">Step 3</span>The interview in Claude</h3>
           <ol style="padding-left:20px;margin:4px 0 0">
             <li>Click <b>Copy interview prompt</b>, then <b>Open Claude</b>. Paste it into a new chat and send it.<span id="uploadHint" class="hide"> <b>If this laptop does not have your earlier results</b>, also attach your earlier report PDF(s) to that same message.</span></li>
-            <li>Claude welcomes you and shows 5 ways your resume matches the job. This part is not timed.</li>
-            <li>Start the timer below, then say <b>"Ready"</b>. Claude asks Question 1.</li>
+            <li>Claude welcomes you and shows 5 ways your resume matches the job.</li>
+            <li>Say <b>"Ready"</b>. Claude asks Question 1.</li>
             <li>Answer every question by speaking. Claude gives no tips during the interview. Your feedback comes in the report.</li>
-            <li>When Claude says the interview has ended, stop the timer. Claude then writes your result in a box.</li>
+            <li>When Claude says the interview has ended, it writes your result in a box. Do not change anything in it.</li>
+            <li>In Claude, click <b>Share</b> and copy the chat link. Your trainer may ask for it.</li>
           </ol>
           <div class="row" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:16px">
             <button class="btn acc" id="copyPrompt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy interview prompt</button>
             <a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">Open Claude</a>
           </div>
           <p class="status" id="copyMsg" aria-live="polite"></p>
-          <div class="timer">
-            <span class="t" id="tDisp">00:00</span>
-            <button class="btn acc sm" id="tStart">Start timer</button>
-            <button class="btn ghost sm" id="tStop" disabled>Stop timer</button>
-            <span style="font-size:14px;color:#cdd6f2" id="tNote">Start when you say "Ready". Expect about 25 to 35 minutes.</span>
-          </div>
         </div>
 
         <div class="card mstep" id="ms4">
@@ -205,8 +200,8 @@
 <script src="lib/html2canvas.min.js"></script>
 <script src="lib/jspdf.umd.min.js"></script>
 <script src="config.js?v=3"></script>
-<script src="prompts.js?v=2"></script>
-<script src="report.js?v=3"></script>
-<script src="app.js?v=11"></script>
+<script src="prompts.js?v=3"></script>
+<script src="report.js?v=4"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

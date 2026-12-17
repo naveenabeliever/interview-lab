@@ -76,6 +76,10 @@ window.parseResult = function (text) {
   j.practise = arr(j.practise).map(str).slice(0, 3);
   j.questions_asked = num(j.questions_asked, j.answers.length);
   j.typed_suspected = num(j.typed_suspected, 0);
+  j.code = str(j.code).toUpperCase().replace(/\s+/g, "");
+  const ig = j.integrity && typeof j.integrity === "object" ? j.integrity : {};
+  j.integrity = { typed: Math.max(num(ig.typed, j.typed_suspected), j.typed_suspected), ai_like: num(ig.ai_like, 0), help_requests: num(ig.help_requests, 0), note: str(ig.note).slice(0, 200) };
+  j.flags = j.integrity.typed + j.integrity.ai_like + j.integrity.help_requests;
   return j;
 };
 
@@ -179,10 +183,10 @@ const CSS = `
 function header(r, st, page, pages, sub) {
   const title = r.mock === 3 ? "Final Mock Report" : `Mock ${r.mock} Report`;
   return `<div class="hd"><div class="br"><img src="logo.png" alt=""><div><b>Interview Lab</b><span>Naveen Selvaraj · Learning &amp; Development</span></div></div><div class="t"><b>${esc(title.toUpperCase())}</b><span>Page ${page} of ${pages} · ${esc(sub)}</span></div></div><div class="accent"></div>
-  <div class="rwho"><div style="flex:1.5">Student<b>${esc(st.name || r.student)}</b></div><div style="flex:1.2">Roll number<b>${esc(st.roll || "-")}</b></div><div>Specialisation<b>${esc(st.spec || "-")}</b></div><div style="flex:2">Role applied for<b>${esc(r.role || "-")}${r.company && r.company !== "Not stated" ? " · " + esc(r.company) : ""}</b></div><div style="flex:.9">Date<b>${esc(st.date)}</b></div><div style="flex:.9">Interview time<b>${esc(st.time || "Not timed")}</b></div></div>`;
+  <div class="rwho"><div style="flex:1.5">Student<b>${esc(st.name || r.student)}</b></div><div style="flex:1.2">Roll number<b>${esc(st.roll || "-")}</b></div><div>Specialisation<b>${esc(st.spec || "-")}</b></div><div style="flex:2">Role applied for<b>${esc(r.role || "-")}${r.company && r.company !== "Not stated" ? " · " + esc(r.company) : ""}</b></div><div style="flex:.9">Date<b>${esc(st.date)}</b></div><div style="flex:1">Mock code<b>${esc(r.code || "-")}</b></div></div>`;
 }
 function footer(page, pages, r) {
-  return `<div class="ft"><span>Interview Lab · L&amp;D, Naveen Selvaraj · Questions asked: ${esc(r.questions_asked)}${r.jd_changed ? " · New job description" : ""} · Answers that looked typed: ${esc(r.typed_suspected)}</span><span>AI scores are practice guidance · ${page}/${pages}</span></div>`;
+  return `<div class="ft"><span>Interview Lab · L&amp;D, Naveen Selvaraj · Questions asked: ${esc(r.questions_asked)}${r.jd_changed ? " · New job description" : ""} · Integrity flags: ${esc(r.flags || 0)}</span><span>AI scores are practice guidance · ${page}/${pages}</span></div>`;
 }
 function scoreBars(r) {
   return AREAS.map(([k, l]) => { const s = r.scores[k][0]; return `<div class="sbar"><span class="l">${esc(l)}</span><span class="tr"><i style="width:${s * 20}%;background:${shade(s)}"></i></span><span class="v">${s}/5</span></div>`; }).join("");
