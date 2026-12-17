@@ -172,8 +172,9 @@ $("dmSave").onclick = async () => {
     if (pw !== $("stPw2").value) return err("The two passwords do not match. Please type them again.");
     if (!$("stTick").checked) return err("Please tick the box to confirm.");
   }
-  err(""); $("dmSave").disabled = true; const label = $("dmSave").textContent; $("dmSave").textContent = "Please wait...";
-  const done = () => { $("dmSave").disabled = false; $("dmSave").textContent = label; };
+  err(""); $("dmSave").disabled = true; const label = $("dmSave").textContent; $("dmSave").textContent = authMode === "login" ? "Checking..." : "Saving...";
+  $("dmErr").innerHTML = `<span style="color:#3a4560;font-weight:500">${authMode === "login" ? "Checking your details. This takes a few seconds." : "Creating your account. This takes about 10 seconds, please do not close the page."}</span>`;
+  const done = () => { $("dmSave").disabled = false; $("dmSave").textContent = label; $("dmErr").textContent = ""; };
   const code = await pwCode(roll, pw);
   let got = await verify({ roll, name, pw: code });
   if (got.status === "offline" || got.error) { done(); return err("Could not reach the server. Check your internet and try again."); }
