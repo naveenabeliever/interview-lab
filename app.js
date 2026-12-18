@@ -28,19 +28,29 @@ let flushing = false;
 function stateBody() {
   const st = authNow();
   if (!st || !LS.get("dirty", 0)) return null;
-  return { roll: st.roll, name: st.name, data: { watch: LS.get("watch", {}), pos: LS.get("pos", {}), results: LS.get("results", {}), codes: LS.get("codes", {}) } };
+  return { roll: st.roll, name: st.name, data: { watch: LS.get("watch", {}), pos: LS.get("pos", {}), tries: LS.get("tries", {}), frozen: LS.get("frozen", {}), sub3: LS.get("sub3", null) } };
 }
 function markDirty(now) { LS.set("dirty", 1); clearTimeout(markDirty.h); markDirty.h = setTimeout(flush, now ? 50 : 4000); }
+function mergeTries(a, b) { // union by mock code; a finished try beats an open one, an open one beats a skipped one
+  const rank = x => x.status === "done" && x.r ? 3 : x.status === "open" ? 2 : 1, out = {};
+  [1, 2, 3].forEach(m => {
+    const list = (Array.isArray(a[m]) ? a[m] : []).slice();
+    (Array.isArray(b && b[m]) ? b[m] : []).forEach(x => { if (!x || !x.code) return; const i = list.findIndex(y => y.code === x.code); if (i < 0) list.push(x); else if (rank(x) > rank(list[i])) list[i] = x; });
+    list.sort((p, q) => String(p.at).localeCompare(String(q.at))); list.forEach((x, i) => { x.n = i + 1; });
+    out[m] = list.slice(0, 5);
+  });
+  return out;
+}
 function mergeIn(d) {
   if (!d) return { videos: 0, mocks: 0 };
-  const w = LS.get("watch", {}), pos = LS.get("pos", {}), res = LS.get("results", {});
+  const w = LS.get("watch", {}), pos = LS.get("pos", {});
   Object.keys(d.watch || {}).forEach(k => { w[k] = Math.max(Number(w[k]) || 0, Number(d.watch[k]) || 0); });
   Object.keys(d.pos || {}).forEach(k => { if (!(k in pos)) pos[k] = d.pos[k]; });
-  Object.keys(d.results || {}).forEach(m => { const x = d.results[m], y = res[m]; if (x && (!y || String(x.made_at || "") > String(y.made_at || ""))) res[m] = x; });
-  const codes = LS.get("codes", {});
-  Object.keys(d.codes || {}).forEach(m => { const have = codes[m] || []; (d.codes[m] || []).forEach(x => { if (x && x.code && !have.some(y => y.code === x.code)) have.push(x); }); codes[m] = have; });
-  LS.set("watch", w); LS.set("pos", pos); LS.set("results", res); LS.set("codes", codes);
-  return { videos: Object.values(w).filter(v => v >= C.watchedAt).length, mocks: Object.keys(res).length };
+  const tries = mergeTries(LS.get("tries", {}), d.tries || {}), fz = LS.get("frozen", {});
+  Object.keys(d.frozen || {}).forEach(m => { if (d.frozen[m]) fz[m] = true; });
+  LS.set("watch", w); LS.set("pos", pos); LS.set("tries", tries); LS.set("frozen", fz);
+  if (d.sub3 && !LS.get("sub3", null)) LS.set("sub3", d.sub3);
+  return { videos: Object.values(w).filter(v => v >= C.watchedAt).length, mocks: [1, 2, 3].reduce((n, m) => n + tries[m].filter(x => x.status === "done").length, 0) };
 }
 async function fetchState(a) {
   if (!C.trackUrl) return { status: "offline" };
@@ -97,7 +107,7 @@ function go(v, push = true) {
 }
 document.querySelectorAll(".nav button").forEach(b => b.onclick = () => go(b.dataset.v));
 document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", e => { e.preventDefault(); go(b.dataset.go); }));
-window.addEventListener("popstate", () => { const h = location.hash.slice(1); if (/^ms\d$/.test(h)) return; go(h, false); });
+window.addEventListener("popstate", () => { go(location.hash.slice(1), false); });
 document.querySelectorAll(".stepper a").forEach(a => a.addEventListener("click", e => {
   e.preventDefault();
   const el = document.querySelector(a.getAttribute("href"));
@@ -204,7 +214,7 @@ $("pwEye").onclick = () => { const t = $("stPw").type === "password"; $("stPw").
 })));
 $("stRoll").addEventListener("input", () => { const el = $("stRoll"), pos = el.selectionStart, v = el.value.toUpperCase().replace(/[^A-Z0-9\/-]/g, ""); if (v !== el.value) { const cut = el.value.slice(0, pos).toUpperCase().replace(/[^A-Z0-9\/-]/g, "").length; el.value = v; el.setSelectionRange(cut, cut); } });
 ["stName", "stRoll", "stPw", "stPw2"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") $("dmSave").click(); }));
-const PROGRESS_KEYS = ["watch", "pos", "results", "pastes", "inputs", "timer", "codes", "links", "submitted", "where", "queue", "dirty"];
+const PROGRESS_KEYS = ["watch", "pos", "tries", "frozen", "sub3", "link3", "pastes", "inputs", "where", "queue", "dirty", "results", "codes", "links", "submitted", "timer"];
 function becomeStudent(st, pw, data) {
   const old = LS.get("student", null);
   if (!old || old.roll !== st.roll) { // someone else used this laptop before: start clean
@@ -269,8 +279,8 @@ function renderHome() {
   $("homeRing").style.setProperty("--p", Math.round(done / before.length * 100));
   $("homeRingTxt").textContent = `${done}/${before.length}`;
   $("homeRingSub").textContent = done === before.length ? "Before the interview set complete" : "Before the interview set";
-  const res = LS.get("results", {});
-  $("homeMocks").innerHTML = [1, 2, 3].map(m => `<div class="mockDot${res[m] ? " done" : ""}"><b>Mock ${m}</b>${res[m] ? `${res[m].total}/40` : "Not yet"}</div>`).join("");
+  const tr = LS.get("tries", {}), sub = LS.get("sub3", null);
+  $("homeMocks").innerHTML = [1, 2, 3].map(m => { const d = (tr[m] || []).filter(x => x.status === "done" && x.r), best = d.length ? Math.max(...d.map(x => x.r.total)) : null; return `<div class="mockDot${d.length ? " done" : ""}"><b>Level ${m}</b>${m === 3 && sub ? `&#9989; ${sub.total}/40` : best != null ? `Best ${best}/40` : "Not yet"}<small>${d.length} of 5 tries</small></div>`; }).join("");
 }
 
 /* ---------- learn ---------- */
@@ -365,213 +375,332 @@ document.addEventListener("keydown", e => {
   else if (!$("detailsModal").classList.contains("hide") && authMode === "account") $("detailsModal").classList.add("hide");
 });
 
-/* ---------- mock room ---------- */
-let mock = 1;
-const LIMIT_MIN = 120;
+/* ---------- mock room (v2: 3 levels, up to 5 tries each) ---------- */
+const MAXTRY = 5, LIMIT_MIN = 120;
 const MOCKINFO = {
-  1: ["Foundation", "Up to 20 questions. A friendly HR-style round on your resume, motivation and the basics."],
-  2: ["Depth", "Up to 20 questions. Deeper resume questions, a short case, and questions on your Mock 1 weak spots."],
-  3: ["Final panel", "22 to 25 questions. A real panel with mild pressure. Your final 4-page report compares all three mocks."]
+  1: { name: "Foundation", kind: "Practice", q: "16 to 20 questions", icon: "&#127793;", blurb: "A friendly HR round on your resume and the basics." },
+  2: { name: "Depth", kind: "Practice", q: "16 to 20 questions", icon: "&#128269;", blurb: "Deeper questions, a short case, and your Mock 1 next steps." },
+  3: { name: "Final panel", kind: "Final", q: "22 to 25 questions", icon: "&#127942;", blurb: "A real panel with mild pressure. You submit one report." }
 };
+let mock = 1, flow = 1, viewing = null;
+const getT = () => { const t = LS.get("tries", {}); [1, 2, 3].forEach(m => { if (!Array.isArray(t[m])) t[m] = []; }); return t; };
+const saveT = t => { LS.set("tries", t); markDirty(true); };
+const doneOf = (t, m) => t[m].filter(x => x.status === "done" && x.r);
+const allDone = t => [1, 2, 3].flatMap(m => doneOf(t, m).sort((a, b) => a.n - b.n).map(x => Object.assign({ m }, x)));
+function stateOf(m, t, fz, sub) {
+  if (m > 1 && !doneOf(t, m - 1).length) return "locked";
+  if (m === 3 && sub) return "submitted";
+  if (fz[m]) return "frozen";
+  if (t[m].length >= MAXTRY && !t[m].some(x => x.status === "open")) return "full";
+  return "open";
+}
+/* every next step from earlier tries; each later try re-checks them (same id), last status wins */
+function applyTry(steps, x) {
+  (x.r.checks || []).forEach(c => { const s = steps.find(z => z.id === c.id); if (s) { s.status = c.status; s.checked = (s.checked || 0) + 1; } });
+  (x.r.lifts || []).forEach(l => steps.push({ id: "S" + (steps.length + 1), from: `M${x.m} T${x.n}`, step: l.fix, area: l.area, status: "new", checked: 0 }));
+}
+function before(t, m, n) { const out = []; for (const x of allDone(t)) { if (x.m > m || (x.m === m && x.n >= n)) break; out.push(x); } return out; }
+function stepsBefore(t, m, n) { const steps = []; before(t, m, n).forEach(x => applyTry(steps, x)); return steps; }
+function promptData(t, m, n) {
+  const prior = before(t, m, n), steps = stepsBefore(t, m, n).filter(s => s.status !== "fixed").slice(-8);
+  const asked = [...new Set(prior.flatMap(x => x.r.asked || []))].slice(-70);
+  const earlier = prior.map(x => ({ id: `M${x.m} T${x.n}`, total: x.r.total, scores: Object.fromEntries(IL2.KEYS.map(k => [k, x.r.scores[k].s])) }));
+  return { steps: steps.map(s => ({ id: s.id, from: s.from, step: s.step })), asked, earlier };
+}
+function reportCtx(t, m, n) {
+  const prior = before(t, m, n), last = prior[prior.length - 1];
+  const ctx = { prev: last ? Object.fromEntries(IL2.KEYS.map(k => [k, last.r.scores[k].s])) : null, prevTotal: last ? last.r.total : null };
+  const me = t[m].find(x => x.n === n);
+  if (m === 3 && me && me.r) {
+    const upto = prior.concat([Object.assign({ m }, me)]);
+    const steps = []; upto.forEach(x => applyTry(steps, x));
+    const checkable = steps.filter(s => s.from !== `M3 T${n}`);
+    const first = upto[0], sc = x => Object.fromEntries(IL2.KEYS.map(k => [k, x.r.scores[k].s]));
+    let best = IL2.KEYS[0], gain = -9;
+    IL2.KEYS.forEach(k => { const g = me.r.scores[k].s - first.r.scores[k].s; if (g > gain) { gain = g; best = k; } });
+    ctx.history = {
+      tries: upto.map(x => ({ mock: x.m, total: x.r.total, scores: sc(x), submitted: x === upto[upto.length - 1] })),
+      used: { 1: doneOf(t, 1).length, 2: doneOf(t, 2).length, 3: upto.filter(x => x.m === 3).length },
+      checks_fixed: checkable.filter(s => s.status === "fixed").length, checks_total: checkable.length,
+      most_gain: best, most_gain_txt: `${first.r.scores[best].s} \u2192 ${me.r.scores[best].s} out of 5`
+    };
+    ctx.kind = `MOCK 3 \u00b7 TRY ${n} OF 5`;
+  }
+  return ctx;
+}
+
+/* ---------- small pop-ups: confirm, busy spinner, confetti ---------- */
+function ask(o) {
+  return new Promise(res => {
+    const m = $("cfModal");
+    $("cfIcon").innerHTML = o.icon || "&#10067;"; $("cfTitle").textContent = o.title; $("cfText").innerHTML = o.text;
+    $("cfOk").textContent = o.ok || "OK"; $("cfAlt").textContent = o.alt || ""; $("cfAlt").classList.toggle("hide", !o.alt);
+    $("cfNo").textContent = o.cancel || "Cancel"; $("cfNo").classList.toggle("hide", o.cancel === false);
+    const done = v => { m.classList.add("hide"); $("cfOk").onclick = $("cfAlt").onclick = $("cfNo").onclick = null; res(v); };
+    $("cfOk").onclick = () => done("ok"); $("cfAlt").onclick = () => done("alt"); $("cfNo").onclick = () => done("cancel");
+    m.classList.remove("hide"); $("cfOk").focus();
+  });
+}
+function busy(text) { $("busyText").textContent = text || ""; $("busy").classList.toggle("hide", !text); }
+function confetti() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const box = document.createElement("div"); box.className = "confetti"; box.setAttribute("aria-hidden", "true");
+  const cols = ["#e3b04b", "#14295e", "#12805c", "#3b6fd8", "#d9822b", "#f2c9a0"];
+  for (let i = 0; i < 70; i++) { const s = document.createElement("i"); s.style.left = Math.random() * 100 + "%"; s.style.background = cols[i % cols.length]; s.style.animationDelay = Math.random() * 0.6 + "s"; s.style.animationDuration = 1.8 + Math.random() * 1.4 + "s"; s.style.setProperty("--x", (Math.random() * 160 - 80) + "px"); s.style.setProperty("--r", (Math.random() * 720 - 360) + "deg"); box.appendChild(s); }
+  document.body.appendChild(box); setTimeout(() => box.remove(), 3800);
+}
+$("cfModal").addEventListener("keydown", e => { if (e.key === "Escape" && !$("cfNo").classList.contains("hide")) $("cfNo").click(); });
+
+/* ---------- badges ---------- */
+function badges(t) {
+  const d = allDone(t), b = [];
+  if (d.length) b.push(["&#127897;", "First interview"]);
+  if (doneOf(t, 1).length) b.push(["&#128275;", "Level 2 unlocked"]);
+  if (d.some((x, i) => i && x.r.total - d[i - 1].r.total >= 3)) b.push(["&#128640;", "Big jump (+3)"]);
+  if (d.some(x => (x.r.checks || []).some(c => c.status === "fixed"))) b.push(["&#128295;", "Feedback fixer"]);
+  if (d.some(x => x.r.total >= 29)) b.push(["&#11088;", "Strong (29+)"]);
+  if (LS.get("sub3", null)) b.push(["&#127942;", "Final submitted"]);
+  return b;
+}
+
+/* ---------- render ---------- */
+const DOTS = (list, cur) => Array.from({ length: MAXTRY }, (_, i) => { const x = list[i]; return `<i class="${x ? (x.status === "done" ? "f" : x.status === "open" ? "o" : "s") : ""}${cur && x && x.n === cur ? " c" : ""}" title="${x ? `Try ${x.n}: ${x.status === "done" ? x.r.total + "/40" : x.status === "open" ? "in progress" : "not finished"}` : "not used"}"></i>`; }).join("");
 function renderMock() {
-  const res = LS.get("results", {});
-  if (!renderMock.init) { const n = [1, 2, 3].find(m => !res[m]) || 3; mock = [1, 2, 3].includes(WHERE.mock) ? WHERE.mock : n; renderMock.init = true; }
-  $("mockPick").innerHTML = [1, 2, 3].map(m => `<button class="mp" aria-pressed="${m === mock}" data-m="${m}"><span class="st">${res[m] ? `<span class="pill good">&#10003; ${res[m].total}/40</span>` : m === mock ? '<span class="pill acc">Selected</span>' : ""}</span><span class="k">Mock ${m} of 3</span><h3>${MOCKINFO[m][0]}</h3><p>${MOCKINFO[m][1]}</p></button>`).join("");
-  $("mockPick").querySelectorAll(".mp").forEach(b => b.onclick = () => { mock = Number(b.dataset.m); saveWhere({ mock }); resetReport(); renderMock(); });
+  const t = getT(), fz = LS.get("frozen", {}), sub = LS.get("sub3", null);
+  if (!renderMock.init) { mock = [3, 2, 1].find(m => stateOf(m, t, fz, sub) !== "locked") || 1; if ([1, 2, 3].includes(WHERE.mock) && stateOf(WHERE.mock, t, fz, sub) !== "locked") mock = WHERE.mock; renderMock.init = true; }
+  $("badges").innerHTML = badges(t).map(([i, n]) => `<span class="badge">${i} ${n}</span>`).join("");
+  $("levelMap").innerHTML = [1, 2, 3].map(m => {
+    const s = stateOf(m, t, fz, sub), d = doneOf(t, m), best = d.length ? Math.max(...d.map(x => x.r.total)) : null;
+    const tag = s === "locked" ? "&#128274; Locked" : s === "frozen" || s === "full" ? "&#10052; Closed" : s === "submitted" ? "&#9989; Submitted" : d.length ? "&#9654; Open" : "&#10024; Ready";
+    return `${m > 1 ? `<span class="lvPath${s === "locked" ? "" : " on"}" aria-hidden="true"></span>` : ""}<button class="lvNode ${s}${m === mock ? " sel" : ""}" data-m="${m}" ${s === "locked" ? 'aria-disabled="true"' : ""}><span class="lvIcon">${MOCKINFO[m].icon}</span><span class="lvK">Level ${m} · ${MOCKINFO[m].kind}</span><b>${MOCKINFO[m].name}</b><span class="lvTag">${tag}</span><span class="tryDots">${DOTS(t[m])}</span><span class="lvBest">${best != null ? `Best ${best}/40` : s === "locked" ? `Finish 1 try of Level ${m - 1}` : "No report yet"}</span></button>`;
+  }).join("");
+  $("levelMap").querySelectorAll(".lvNode").forEach(b => b.onclick = () => {
+    const m = Number(b.dataset.m);
+    if (stateOf(m, getT(), LS.get("frozen", {}), LS.get("sub3", null)) === "locked") { toast(`&#128274; Level ${m} opens after you finish at least one report in Level ${m - 1}.`, 5000); return; }
+    mock = m; saveWhere({ mock }); renderMock();
+  });
+  const s = stateOf(mock, t, fz, sub), list = t[mock], open = list.find(x => x.status === "open");
+  const nextN = list.length + 1, I = MOCKINFO[mock];
+  $("mrTop").innerHTML = `<div><span class="lvK">Level ${mock} · ${I.kind}</span><h2>${I.icon} Mock ${mock}: ${I.name}</h2><p class="soft">${I.blurb}</p></div><div class="chips"><span class="chip">&#10067; ${I.q}</span><span class="chip">&#128257; ${list.length} of ${MAXTRY} tries used</span><span class="chip">${mock === 3 ? "&#128228; You submit 1 report" : "&#127891; Practice: nothing is sent"}</span></div>`;
+  const closed = s === "frozen" || s === "full" || s === "submitted";
+  $("mrLocked").classList.toggle("hide", !closed);
+  $("mrLocked").innerHTML = s === "submitted" ? `&#9989; <b>Mock 3 is submitted.</b> Your trainer has your final report. You can still view and download every try below.`
+    : s === "frozen" ? `&#10052; <b>Mock ${mock} is closed</b> because you started Mock ${mock + 1}. Your reports stay below to view and download.`
+    : s === "full" ? `&#127937; <b>All 5 tries used.</b> ${mock < 3 ? `Move on to Mock ${mock + 1}.` : "Choose your best try below and submit it."}` : "";
+  document.querySelectorAll(".flowTabs, .flowPane").forEach(e => e.classList.toggle("hide", closed));
+  if (!closed) setFlow(flow);
+  $("tryBanner").innerHTML = `<span class="tryDots big">${DOTS(list, open ? open.n : 0)}</span><b>${open ? `Try ${open.n} of ${MAXTRY} is in progress` : `This will be Try ${nextN} of ${MAXTRY}`}</b>`;
+  $("jdChangeRow").classList.toggle("hide", mock !== 3);
   const inp = LS.get("inputs", {});
   if (!$("resume").value && inp.resume) $("resume").value = inp.resume;
   if (!$("jd").value && inp.jd) $("jd").value = inp.jd;
-  $("jdAdvice").textContent = mock === 1 ? "Paste the resume you made for one real job, and that job's description. Keep them saved: you will use the same pair in Mock 2."
-    : mock === 2 ? "Use the same resume and job description as Mock 1, so your improvement is easy to see. They are filled in from last time if you used this laptop."
-    : "Keep the same resume and job description, or switch to a new pair for a different job. Either is fine: the same 4 anchor questions still compare all three mocks fairly.";
-  $("jdChangeRow").classList.toggle("hide", mock !== 3);
-  const need = mock === 1 ? [] : mock === 2 ? [1] : [1, 2];
-  const have = need.filter(m => res[m]), miss = need.filter(m => !res[m]);
-  $("earlierBox").classList.toggle("hide", mock === 1);
-  $("uploadHint").classList.toggle("hide", !miss.length);
-  if (mock > 1) $("earlierBox").innerHTML = (have.length ? `<b>&#10003; Found on this laptop:</b> ${have.map(m => `Mock ${m} result (${res[m].total}/40)`).join(", ")}. It goes into your prompt automatically.` : "") +
-    (miss.length ? `${have.length ? "<br>" : ""}<b>Not found on this laptop: ${miss.map(m => `Mock ${m}`).join(" and ")}.</b> When you paste the prompt into Claude, also attach your ${miss.map(m => `Mock ${m}`).join(" and ")} report PDF${miss.length > 1 ? "s" : ""}. Claude reads your earlier results from them.` : "");
-  fillMockFields();
-  $("sendReport").classList.add("hide"); $("sendMsg").textContent = "";
-  $("resultPaste").placeholder = `Paste your Mock ${mock} result from Claude here: the whole block that starts with {"lab": "IL1", "mock": ${mock}, ...`;
-  $("sl4").classList.toggle("done", !!res[mock]);
+  // tries gallery
+  $("triesHead").textContent = list.length ? `Your Mock ${mock} tries` : `Your Mock ${mock} tries will appear here`;
+  $("tries").innerHTML = list.length ? list.map(x => {
+    const d = x.status === "done" && x.r, prev = d ? reportCtx(t, mock, x.n).prevTotal : null, diff = d && prev != null ? x.r.total - prev : null;
+    const when = new Date(x.made_at || x.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+    return `<div class="tryCard ${x.status}${sub && sub.code === x.code ? " subd" : ""}"><span class="tn">Try ${x.n}</span>${d ? `<b class="ts">${x.r.total}<small>/40</small></b>${diff != null ? `<span class="td ${diff >= 0 ? "up" : "down"}">${diff > 0 ? "&#9650; " + diff : diff < 0 ? "&#9660; " + -diff : "="}</span>` : ""}<span class="tw">${when}</span><span class="tb"><button class="btn sm" data-view="${x.n}">View</button><button class="btn sm ghost" data-pdf="${x.n}" aria-label="Download PDF of try ${x.n}">PDF</button></span>${sub && sub.code === x.code ? '<span class="tsub">&#9989; Submitted</span>' : ""}`
+      : x.status === "open" ? `<b class="ts dim">&#9203;</b><span class="tw">Started ${when}</span><span class="tb"><button class="btn sm acc" data-goflow="3">Paste result</button></span>` : `<b class="ts dim">&mdash;</b><span class="tw">Not finished (replaced by a newer try)</span>`}</div>`;
+  }).join("") : `<p class="soft" style="margin:0">Each try gives you a report. You can look back at every one and download it.</p>`;
+  $("tries").querySelectorAll("[data-view]").forEach(b => b.onclick = () => openReport(mock, Number(b.dataset.view)));
+  $("tries").querySelectorAll("[data-pdf]").forEach(b => b.onclick = () => downloadPdf(mock, Number(b.dataset.pdf), b));
+  $("tries").querySelectorAll("[data-goflow]").forEach(b => b.onclick = () => { setFlow(3); $("mrPanel").scrollIntoView({ behavior: "smooth", block: "start" }); });
+  renderSubmit(t, s, sub);
 }
-$("chatLink").addEventListener("input", () => { const l = LS.get("links", {}); l[mock] = $("chatLink").value.trim(); LS.set("links", l); });
-$("resultPaste").addEventListener("input", () => { const p = LS.get("pastes", {}); p[mock] = $("resultPaste").value; LS.set("pastes", p); });
+function setFlow(f) {
+  flow = f;
+  document.querySelectorAll(".flowTabs button").forEach(b => { b.setAttribute("aria-selected", String(Number(b.dataset.f) === f)); });
+  [1, 2, 3].forEach(i => $("fp" + i).classList.toggle("on", i === f));
+  const inp = LS.get("inputs", {}), ready = (inp.resume || "").trim().length >= 200 && (inp.jd || "").trim().length >= 150;
+  $("ft1").classList.toggle("done", ready);
+  saveWhere({ step: "f" + f });
+}
+document.querySelectorAll(".flowTabs button").forEach(b => b.onclick = () => setFlow(Number(b.dataset.f)));
+document.querySelectorAll("[data-next]").forEach(b => b.onclick = () => { setFlow(Number(b.dataset.next)); $("mrPanel").scrollIntoView({ behavior: "smooth", block: "start" }); });
 ["resume", "jd"].forEach(id => $(id).addEventListener("input", () => { const i = LS.get("inputs", {}); i[id] = $(id).value; LS.set("inputs", i); }));
+$("resultPaste").addEventListener("input", () => { const p = LS.get("pastes", {}); p[mock] = $("resultPaste").value; LS.set("pastes", p); });
 
-$("copyPrompt").onclick = () => needDetails(async () => {
-  const resume = $("resume").value.trim(), jd = $("jd").value.trim();
-  if (resume.length < 200) { $("copyMsg").className = "status warn"; $("copyMsg").textContent = "Please paste your full resume text in Step 2 first."; $("resume").focus(); return; }
-  if (jd.length < 150) { $("copyMsg").className = "status warn"; $("copyMsg").textContent = "Please paste the full job description in Step 2 first."; $("jd").focus(); return; }
-  const st = LS.get("student", {}), res = LS.get("results", {});
-  const earlier = mock === 1 ? [] : (mock === 2 ? [res[1]] : [res[1], res[2]]).filter(Boolean);
-  const ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", rnd = crypto.getRandomValues(new Uint8Array(6));
-  const code = `IL${mock}-` + [...rnd].map(x => ABC[x % ABC.length]).join("");
-  const text = window.buildPrompt(mock, { name: st.name, spec: st.spec, resume, jd, earlier, code, jdChanged: mock === 3 && $("jdChanged").checked });
-  let ok = false;
-  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+/* ---------- step 2: copy the prompt (each new copy = one try) ---------- */
+function newCode(m) { const ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", rnd = crypto.getRandomValues(new Uint8Array(6)); return `IL${m}-` + [...rnd].map(x => ABC[x % ABC.length]).join(""); }
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {
     const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
-    try { ok = document.execCommand("copy"); } catch (e2) {} ta.remove();
+    let ok = false; try { ok = document.execCommand("copy"); } catch (e2) {} ta.remove(); return ok;
   }
-  $("copyMsg").className = "status " + (ok ? "ok" : "warn");
-  $("copyMsg").textContent = ok ? `Mock ${mock} prompt copied. Now click Open Claude, paste it into a new chat and send.` : "Copy did not work in this browser. Please try Google Chrome.";
-  if (ok) {
-    const codes = LS.get("codes", {}); (codes[mock] = codes[mock] || []).push({ code, at: new Date().toISOString() }); LS.set("codes", codes);
-    $("sl3").classList.add("done"); track("prompt", "mock" + mock, codes[mock].length, { code }); markDirty(true);
-    const btn = $("copyPrompt"); btn.classList.add("copied"); btn.lastChild.textContent = "Copied!";
-    clearTimeout(btn._t); btn._t = setTimeout(() => { btn.classList.remove("copied"); btn.lastChild.textContent = "Copy interview prompt"; }, 4000);
-    toast(`&#10003; Mock ${mock} interview prompt copied. Now click <b>Open Claude</b>, paste it into a new chat (Ctrl+V or Cmd+V) and send.`, 7000);
+}
+$("copyPrompt").onclick = () => needDetails(async () => {
+  const say = (c, x) => { $("copyMsg").className = "status " + c; $("copyMsg").textContent = x; };
+  const resume = $("resume").value.trim(), jd = $("jd").value.trim();
+  if (resume.length < 200) { say("warn", "Please paste your full resume text in Prepare first."); setFlow(1); $("resume").focus(); return; }
+  if (jd.length < 150) { say("warn", "Please paste the full job description in Prepare first."); setFlow(1); $("jd").focus(); return; }
+  let t = getT(); const fz = LS.get("frozen", {}), sub = LS.get("sub3", null), s = stateOf(mock, t, fz, sub);
+  if (s !== "open") { say("warn", s === "locked" ? `Finish one Mock ${mock - 1} report first.` : `Mock ${mock} is closed.`); return; }
+  const list = t[mock], open = list.find(x => x.status === "open");
+  let reuse = null;
+  if (open) {
+    const mins = (Date.now() - Date.parse(open.at)) / 60000;
+    if (mins < LIMIT_MIN) {
+      const c = await ask({ icon: "&#128257;", title: `Try ${open.n} is still open`, text: `Did you lose the prompt? Copy <b>Try ${open.n}</b> again. Or start <b>Try ${open.n + 1}</b> fresh: that uses one more of your 5 tries.`, ok: `Copy Try ${open.n} again`, alt: list.length < MAXTRY ? `Start Try ${open.n + 1}` : "", cancel: "Cancel" });
+      if (c === "cancel") return;
+      if (c === "ok") reuse = open;
+    }
   }
+  if (!reuse && list.length >= MAXTRY) { say("warn", `All ${MAXTRY} tries of Mock ${mock} are used.`); return; }
+  if (!reuse && mock > 1 && !fz[mock - 1]) {
+    const c = await ask({ icon: "&#128274;", title: `Start Mock ${mock}?`, text: `Once you copy this prompt, <b>Mock ${mock - 1} closes for good</b> (you used ${t[mock - 1].length} of ${MAXTRY} tries). Your Mock ${mock - 1} reports stay here to view and download.`, ok: `Yes, start Mock ${mock}`, cancel: "Not yet" });
+    if (c !== "ok") return;
+  }
+  t = getT();
+  const n = reuse ? reuse.n : t[mock].length + 1, code = reuse ? reuse.code : newCode(mock);
+  const pd = promptData(t, mock, n), st = LS.get("student", {});
+  const text = window.buildPrompt(mock, Object.assign({ name: st.name, spec: st.spec, resume, jd, code, tryNo: n, jdChanged: mock === 3 && $("jdChanged").checked }, pd));
+  const ok = await copyText(text);
+  if (!ok) { say("warn", "Copy did not work in this browser. Please try Google Chrome."); return; }
+  if (!reuse) {
+    t[mock].forEach(x => { if (x.status === "open") x.status = "skipped"; });
+    t[mock].push({ n, code, at: new Date().toISOString(), status: "open", steps: pd.steps });
+    saveT(t);
+    if (mock > 1) { const f = LS.get("frozen", {}); for (let m = 1; m < mock; m++) f[m] = true; LS.set("frozen", f); markDirty(true); }
+    track("prompt", "mock" + mock, n, { code });
+  }
+  say("ok", `Try ${n} prompt copied. Open Claude, paste it in a new chat and send.`);
+  const btn = $("copyPrompt"); btn.classList.add("copied"); btn.lastChild.textContent = "Copied!";
+  clearTimeout(btn._t); btn._t = setTimeout(() => { btn.classList.remove("copied"); btn.lastChild.textContent = "Copy interview prompt"; }, 4000);
+  toast(`&#10003; Mock ${mock} · Try ${n} prompt copied. Click <b>Open Claude</b>, paste it (Ctrl+V or Cmd+V) and send.`, 7000);
+  renderMock();
 });
 
-/* report */
-let curResult = null;
-// Each mock keeps its own result box and chat link. Anything that belongs to another mock is cleared.
-function fillMockFields() {
-  const pastes = LS.get("pastes", {}), links = LS.get("links", {}), res = LS.get("results", {});
-  const pm = String(pastes[mock] || "").match(/"mock"\s*:\s*(\d)/);
-  if (pm && Number(pm[1]) !== mock) { delete pastes[mock]; LS.set("pastes", pastes); }
-  const mine = res[mock] && res[mock].chat === links[mock];
-  const usedElsewhere = !mine && [1, 2, 3].some(m => m !== mock && res[m] && res[m].chat && res[m].chat === links[mock]);
-  if (links[mock] && usedElsewhere) { delete links[mock]; LS.set("links", links); }
-  $("resultPaste").value = pastes[mock] || "";
-  $("chatLink").value = links[mock] || "";
-}
-window.addEventListener("pageshow", () => { if (typeof mock !== "undefined") setTimeout(fillMockFields, 0); });
-function resetReport() { curResult = null; $("dlReport").classList.add("hide"); $("previewWrap").classList.add("hide"); $("repMsg").textContent = ""; }
+/* ---------- step 3: make the report ---------- */
 $("makeReport").onclick = () => needDetails(async () => {
+  const say = (c, x) => { $("repMsg").className = "status " + c; $("repMsg").textContent = x; };
   let r;
-  try { r = window.parseResult($("resultPaste").value); }
-  catch (e) { $("repMsg").className = "status warn"; $("repMsg").textContent = e.message; return; }
-  if (r.mock !== mock) {
-    $("repMsg").className = "status warn";
-    $("repMsg").textContent = `This is your Mock ${r.mock} result, but Mock ${mock} is selected at the top. Select Mock ${r.mock} first, or paste your Mock ${mock} result.`;
-    return;
+  try { r = IL2.parse($("resultPaste").value); } catch (e) { say("warn", e.message); return; }
+  if (r.mock !== mock) { say("warn", `This is a Mock ${r.mock} result, but you are in Mock ${mock}. Tap Level ${r.mock} on the map first.`); return; }
+  const t = getT(), x = t[mock].find(y => y.code === r.code);
+  if (!x) { say("warn", r.code ? `This result's mock code (${r.code}) does not match any Mock ${mock} prompt copied on this page. Copy the prompt in step 2 and do the interview in a new Claude chat.` : "This result has no mock code. Copy the prompt in step 2 and do the interview in a new Claude chat."); return; }
+  if (x.status === "done") { say("ok", `This is your Try ${x.n} report (${x.r.total}/40).`); openReport(mock, x.n); return; }
+  if (x.status === "skipped") { say("warn", `This result belongs to Try ${x.n}, which was replaced when you started a newer try. Paste the result of your latest try.`); return; }
+  const fz = LS.get("frozen", {}); if (fz[mock] || (mock === 3 && LS.get("sub3", null))) { say("warn", `Mock ${mock} is closed, so new results cannot be added.`); return; }
+  const mins = Math.max(0, Math.round((Date.now() - Date.parse(x.at)) / 60000));
+  if (mins > LIMIT_MIN) {
+    say("warn", `This result came ${mins >= 180 ? Math.floor(mins / 60) + " hours" : mins + " minutes"} after you copied the prompt. Each try must be finished in one sitting, within 2 hours. Copy a fresh prompt in step 2 and start again.`);
+    track("late", "mock" + mock, mins, { code: r.code }); return;
   }
-  const st = LS.get("student", {}), res = LS.get("results", {});
-  const chat = cleanChatLink($("chatLink").value);
-  if (!chat) {
-    $("repMsg").className = "status warn";
-    $("repMsg").textContent = $("chatLink").value.trim() ? "That chat link does not look right. In Claude: Share, change to 'Anyone with the link', Save, then Copy link. It starts with https://claude.ai/share/" : "Please paste your Claude chat link for this mock first (in Claude: Share, change to 'Anyone with the link', Save, then Copy link).";
-    $("chatLink").focus(); return;
-  }
-  const other = [1, 2, 3].find(m => m !== r.mock && res[m] && res[m].chat === chat);
-  if (other) {
-    $("repMsg").className = "status warn";
-    $("repMsg").textContent = `This is the same chat link you gave for Mock ${other}. Each mock is a new Claude chat, so it has its own link. In this mock's chat, click Share, choose 'Anyone with the link', Save, then Copy link.`;
-    return;
-  }
-  const att = (LS.get("codes", {})[r.mock] || []).find(x => x.code === r.code);
-  if (!att) {
-    $("repMsg").className = "status warn";
-    $("repMsg").textContent = r.code ? `This result's mock code (${r.code}) does not match any Mock ${r.mock} prompt you copied from this page. Copy the prompt from Step 3, do the interview in a new Claude chat, and paste that result.` : `This result has no mock code. Copy the prompt from Step 3, do the interview in a new Claude chat, and paste that result.`;
-    return;
-  }
-  const mins = Math.max(0, Math.round((Date.now() - new Date(att.at).getTime()) / 60000));
-  const madeBefore = !!(res[r.mock] && res[r.mock].reported === r.code);
-  if (mins > LIMIT_MIN && !madeBefore) { // one sitting: a result pasted more than 2 hours after copying the prompt is not accepted
-    $("repMsg").className = "status warn";
-    $("repMsg").textContent = `This result came ${mins >= 180 ? Math.floor(mins / 60) + " hours" : mins + " minutes"} after you copied the Mock ${r.mock} prompt. Each mock must be done in one sitting and pasted here within 2 hours. Please copy a fresh prompt from Step 3 and do Mock ${r.mock} again from the start, in a new Claude chat.`;
-    track("late", "mock" + r.mock, mins, { code: r.code });
-    return;
-  }
-  const info = { name: st.name, roll: st.roll, spec: st.spec, date: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) };
-  await window.reportFontsReady();
-  const stage = $("reportStage");
-  const local = {}; if (r.mock === 3) { if (res[1]) local[1] = res[1]; if (res[2]) local[2] = res[2]; }
-  window.renderReport(r, info, local, stage);
-  // on-screen preview: a scaled copy of the same pages
-  const inner = $("previewInner"); inner.innerHTML = stage.innerHTML;
-  stage.querySelectorAll("canvas").forEach((c, i) => { const d = inner.querySelectorAll("canvas")[i]; d.getContext("2d").drawImage(c, 0, 0); });
-  inner.querySelectorAll(".rp").forEach(p => p.classList.add("rpage"));
-  $("previewWrap").classList.remove("hide");
-  const fit = () => { const w = $("previewWrap").clientWidth - 44; const s = Math.min(1, w / 794); inner.style.transform = `scale(${s})`; inner.style.width = "794px"; inner.style.height = (inner.scrollHeight * s) + "px"; };
-  inner.style.height = ""; fit(); window.onresize = fit;
-  const already = !!(res[r.mock] && res[r.mock].reported === r.code); // count each attempt once, even if the report is made again
-  r.made_at = new Date().toISOString(); r.reported = r.code; r.chat = chat; res[r.mock] = r; LS.set("results", res); markDirty(true);
-  curResult = { r, info };
-  $("dlReport").classList.remove("hide");
-  $("repMsg").className = "status ok";
-  $("repMsg").textContent = `Your Mock ${r.mock} report is ready: ${r.total}/40. Check it below, then click Submit to trainer.`;
-  $("sl4").classList.add("done");
-  if (!already) {
-    track("mock", "mock" + r.mock, r.total, { mins, code: r.code, prompt_at: att.at, questions: r.questions_asked, typed: r.integrity.typed, ai: r.integrity.ai_like, help: r.integrity.help_requests, note: r.integrity.note, scores: Object.fromEntries(Object.entries(r.scores).map(([k, v]) => [k, v[0]])) });
-  }
-  renderHome(); renderMock();
-  const subd = (LS.get("submitted", {})[r.mock] === r.code);
-  setSubmitBtn(subd);
-  $("sendMsg").className = "status " + (subd ? "ok" : "warn");
-  $("sendMsg").textContent = subd ? `✓ This Mock ${r.mock} report is already submitted to your trainer.` : `Not submitted yet. Click "Submit to trainer" to send your report and chat link.`;
+  busy("Making your report...");
+  await new Promise(z => setTimeout(z, 350));
+  const snap = x.steps || [];
+  r.checks = r.checks.map(c => { const s = snap.find(z => z.id === c.id); return s ? Object.assign(c, { from: s.from, step: s.step }) : null; }).filter(Boolean);
+  r.attempt = x.n; x.r = r; x.status = "done"; x.made_at = new Date().toISOString(); x.mins = mins;
+  saveT(t);
+  const ctx = reportCtx(t, mock, x.n);
+  track("try", "mock" + mock, r.total, { code: r.code, n: x.n, mins, prompt_at: x.at, questions: r.questions_asked, typed: r.integrity.typed, ai: r.integrity.ai_like, help: r.integrity.help_requests, note: r.integrity.note, scores: Object.fromEntries(IL2.KEYS.map(k => [k, r.scores[k].s])) });
+  const p = LS.get("pastes", {}); delete p[mock]; LS.set("pastes", p); $("resultPaste").value = "";
+  busy("");
+  say("ok", `Try ${x.n} report ready: ${r.total}/40.`);
+  renderMock(); renderHome();
+  openReport(mock, x.n);
+  const up = ctx.prevTotal == null || r.total > ctx.prevTotal;
+  if (up) confetti();
+  if (x.n === 1 && mock < 3) toast(`&#128275; ${mock === 1 ? "Level 2 is now open. " : "Level 3 is now open. "}You can also try Mock ${mock} again (up to 5 tries).`, 8000);
 });
-function setSubmitBtn(done) {
-  const b = $("sendReport"); b.classList.remove("hide"); b.disabled = !!done; b.classList.toggle("sent", !!done);
-  b.lastChild.textContent = done ? "Submitted ✓" : "Submit to trainer";
+
+/* ---------- report viewer + PDF ---------- */
+function studentInfo() { const st = LS.get("student", {}); return { name: st.name || "", roll: st.roll || "", sec: st.sec || "" }; }
+function openReport(m, n) {
+  const t = getT(), x = t[m].find(y => y.n === n); if (!x || !x.r) return;
+  viewing = { m, n };
+  $("rvTitle").textContent = `Mock ${m} · Try ${n} · ${x.r.total}/40`;
+  IL2.render($("rvBody"), x.r, reportCtx(t, m, n));
+  $("rvModal").classList.remove("hide"); $("rvBody").scrollTop = 0; $("rvClose").focus();
+  document.body.classList.add("noscroll");
 }
+function closeReport() { $("rvModal").classList.add("hide"); document.body.classList.remove("noscroll"); viewing = null; }
+$("rvClose").onclick = closeReport;
+$("rvModal").addEventListener("keydown", e => { if (e.key === "Escape" && !document.getElementById("rvPop")?.classList.contains("on")) closeReport(); });
+async function makePdf(m, n) {
+  const t = getT(), x = t[m].find(y => y.n === n);
+  return IL2.pdf(x.r, studentInfo(), reportCtx(t, m, n));
+}
+async function downloadPdf(m, n, btn) {
+  if (btn) btn.disabled = true; busy("Making your PDF...");
+  try {
+    const doc = await makePdf(m, n), si = studentInfo();
+    doc.save(`Mock${m}_Try${n}_` + IL2.fileName(si));
+    busy(""); toast("&#10003; PDF downloaded. Find it in your Downloads folder.", 5000);
+  } catch (e) { busy(""); ask({ icon: "&#9888;&#65039;", title: "PDF not made", text: "The PDF could not be made in this browser. Please try Google Chrome. (" + esc(e.message) + ")", ok: "OK", cancel: false }); }
+  if (btn) btn.disabled = false;
+}
+$("rvPdf").onclick = () => viewing && downloadPdf(viewing.m, viewing.n, $("rvPdf"));
+
+/* ---------- Mock 3: pick one try and submit it ---------- */
+let pick3 = null;
 function cleanChatLink(v) {
   const m = String(v || "").trim().match(/^(?:https?:\/\/)?(?:www\.)?claude\.ai\/share\/([A-Za-z0-9-]{8,80})\/?(?:[?#].*)?$/);
   return m ? "https://claude.ai/share/" + m[1] : "";
 }
-// Send the PDF + chat link to the trainer's tracker (saved in the trainer's Google Drive), then check it arrived.
+function renderSubmit(t, s, sub) {
+  const card = $("submitCard"), d = doneOf(t, 3);
+  card.classList.toggle("hide", mock !== 3 || !d.length);
+  if (mock !== 3 || !d.length) return;
+  if (sub) {
+    $("subBody").innerHTML = `<div class="subDone"><span class="big">&#9989;</span><div><b>Submitted: Try ${sub.n}, ${sub.total}/40</b><p class="soft" style="margin:2px 0 0">${new Date(sub.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · saved for your trainer as ${esc(sub.file || "")}</p></div></div>`;
+    return;
+  }
+  if (!pick3 || !d.some(x => x.n === pick3)) pick3 = d.reduce((a, b) => (b.r.total >= a.r.total ? b : a)).n;
+  $("subBody").innerHTML = `<p class="soft" style="margin:0 0 10px">Tick the one try you want your trainer to see. Then paste that try's chat link.</p>
+    <div class="pickRow" role="radiogroup" aria-label="Choose a try">${d.map(x => `<button class="pick${x.n === pick3 ? " on" : ""}" role="radio" aria-checked="${x.n === pick3}" data-n="${x.n}"><span class="tick">&#10003;</span>Try ${x.n}<b>${x.r.total}/40</b></button>`).join("")}</div>
+    <div class="howShare"><span>In that Claude chat:</span><span class="chip">1 Share</span><span class="chip">2 Anyone with the link</span><span class="chip">3 Save</span><span class="chip">4 Copy link</span></div>
+    <input id="chatLink" type="url" autocomplete="off" spellcheck="false" placeholder="https://claude.ai/share/..." value="${esc(LS.get("link3", ""))}">
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px"><button class="btn acc" id="sendReport"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>Submit to trainer</button></div>
+    <p class="status" id="sendMsg" aria-live="polite"></p>`;
+  $("subBody").querySelectorAll(".pick").forEach(b => b.onclick = () => { pick3 = Number(b.dataset.n); renderSubmit(getT(), s, null); });
+  $("chatLink").addEventListener("input", () => LS.set("link3", $("chatLink").value.trim()));
+  $("sendReport").onclick = () => sendFinal();
+}
 let sending = false;
-async function sendReport() {
-  if (!curResult || sending) return;
-  const a = authNow(), r = curResult.r;
-  if (!C.trackUrl || !a) return;
-  sending = true; $("sendReport").disabled = true;
-  const say = (cls, t) => { $("sendMsg").className = "status " + cls; $("sendMsg").textContent = t; };
-  say("", "Submitting your report and chat link. Please keep this page open, it takes about 10 to 20 seconds...");
+async function sendFinal() {
+  if (sending) return;
+  const a = authNow(); if (!a || !C.trackUrl) { needDetails(() => {}); return; }
+  const say = (c, x) => { $("sendMsg").className = "status " + c; $("sendMsg").textContent = x; };
+  const t = getT(), x = t[3].find(y => y.n === pick3 && y.status === "done");
+  if (!x) return;
+  const chat = cleanChatLink($("chatLink").value);
+  if (!chat) { say("warn", $("chatLink").value.trim() ? "That link does not look right. It starts with https://claude.ai/share/" : "Please paste the Claude chat link of this try first."); $("chatLink").focus(); return; }
+  const c = await ask({ icon: "&#128228;", title: `Submit Try ${x.n} (${x.r.total}/40)?`, text: "You can submit only once. After this, Mock 3 closes. Make sure the chat link is from this same try.", ok: "Yes, submit", cancel: "Not yet" });
+  if (c !== "ok") return;
+  sending = true; busy("Sending your final report to your trainer. Keep this page open (about 10 to 20 seconds)...");
   try {
-    if (!curResult.pdf) curResult.pdf = await window.buildReportPdf($("reportStage"), r, curResult.info);
-    const pdf64 = curResult.pdf.output("datauristring").split(",")[1];
-    const body = JSON.stringify({ auth: { roll: a.roll, name: a.name, pw: a.pw }, upload: { mock: r.mock, code: r.code, chat: r.chat, total: r.total, file: window.reportFileName(r, curResult.info), pdf: pdf64 } });
+    const si = studentInfo(), doc = await makePdf(3, x.n), file = IL2.fileName(si);
+    const pdf64 = doc.output("datauristring").split(",")[1];
+    const d = allDone(t);
+    const journey = d.map(y => ({ m: y.m, n: y.n, total: y.r.total }));
+    const body = JSON.stringify({ auth: { roll: a.roll, name: a.name, pw: a.pw }, final: { n: x.n, code: x.code, chat, total: x.r.total, questions: x.r.questions_asked, checks: (() => { const h = reportCtx(t, 3, x.n).history; return { fixed: h.checks_fixed, total: h.checks_total }; })(), scores: Object.fromEntries(IL2.KEYS.map(k => [k, x.r.scores[k].s])), integrity: x.r.integrity, mins: x.mins || 0, trainer: x.r.trainer, journey, file, pdf: pdf64 } });
     let ok = false;
     for (let i = 0; i < 2 && !ok; i++) {
       await fetch(C.trackUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body }).catch(() => {});
-      for (let k = 0; k < 4 && !ok; k++) {
+      for (let k = 0; k < 5 && !ok; k++) {
         const got = await fetchState(a).catch(() => null);
-        ok = !!(got && got.saved && got.saved[r.mock] === r.code);
-        if (!ok) await new Promise(x => setTimeout(x, 2500));
+        ok = !!(got && got.final && got.final.code === x.code);
+        if (!ok) await new Promise(z => setTimeout(z, 2500));
       }
     }
+    busy("");
     if (ok) {
-      const sb = LS.get("submitted", {}); sb[r.mock] = r.code; LS.set("submitted", sb);
-      setSubmitBtn(true);
-      say("ok", `✓ Submitted: your Mock ${r.mock} report and chat link reached your trainer. Also click Download PDF to keep your own copy.`);
-      $("smText").textContent = `Your Mock ${r.mock} report (${r.total}/40) and Claude chat link have reached your trainer, ${new Date().toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}. Mock code ${r.code}.`;
-      $("subModal").classList.remove("hide"); $("smOk").focus();
-    } else { setSubmitBtn(false); say("warn", "Not submitted yet (slow or no internet). Check your connection and click \"Submit to trainer\" again."); }
-  } catch (e) {
-    setSubmitBtn(false); say("warn", "Not submitted (" + e.message + "). Click \"Submit to trainer\" again.");
-  }
+      const sub = { n: x.n, code: x.code, total: x.r.total, at: new Date().toISOString(), file };
+      LS.set("sub3", sub); markDirty(true);
+      renderMock(); renderHome(); confetti();
+      ask({ icon: "&#127942;", title: "Submitted!", text: `Your final report (Try ${x.n}, ${x.r.total}/40) and chat link reached your trainer. Well done on finishing the journey.`, ok: "OK", cancel: false });
+    } else say("warn", "Not submitted yet (slow or no internet). Check your connection and click Submit again.");
+  } catch (e) { busy(""); say("warn", "Not submitted (" + e.message + "). Click Submit again."); }
   sending = false;
 }
-$("sendReport").onclick = () => sendReport();
-$("smOk").onclick = () => $("subModal").classList.add("hide");
-$("dlReport").onclick = async () => {
-  if (!curResult) return;
-  $("dlReport").disabled = true; $("repMsg").className = "status"; $("repMsg").textContent = "Making your PDF. This takes a few seconds...";
-  try { if (!curResult.pdf) curResult.pdf = await window.buildReportPdf($("reportStage"), curResult.r, curResult.info); await window.downloadReport($("reportStage"), curResult.r, curResult.info, curResult.pdf); $("repMsg").className = "status ok"; $("repMsg").textContent = "Downloaded. Find it in your Downloads folder. Keep it: Claude may ask for it in your next mock."; }
-  catch (e) { $("repMsg").className = "status warn"; $("repMsg").textContent = "The PDF could not be made in this browser. Please use Google Chrome on a laptop. (" + e.message + ")"; }
-  $("dlReport").disabled = false;
-};
-
-let stepTimer = 0;
-window.addEventListener("scroll", () => {
-  if (WHERE.v !== "mock") return;
-  clearTimeout(stepTimer); stepTimer = setTimeout(() => {
-    let best = "", bestD = 1e9;
-    document.querySelectorAll(".mstep").forEach(el => { const d = Math.abs(el.getBoundingClientRect().top - 90); if (d < bestD) { bestD = d; best = el.id; } });
-    if (best) saveWhere({ step: best });
-  }, 300);
-}, { passive: true });
 
 /* ---------- start ---------- */
 function resumeWhere(greet) {
   const st = LS.get("student", null); if (!st) return;
   const v = WHERE.v || "home";
   go(v, false); history.replaceState(null, "", "#" + v);
-  if (v === "mock" && WHERE.step && WHERE.step !== "ms1") { const el = $(WHERE.step); if (el) setTimeout(() => el.scrollIntoView({ block: "start" }), 60); }
+  if (v === "mock" && /^f[123]$/.test(WHERE.step || "")) setFlow(Number(WHERE.step[1]));
   const lv = WHERE.vid && allVideos().find(x => x.id === WHERE.vid);
   const pos = lv ? (LS.get("pos", {})[lv.id] || 0) : 0;
   if (lv && pos > 5) {

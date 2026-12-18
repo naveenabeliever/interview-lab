@@ -7,7 +7,7 @@
 <title>Interview Lab · Trainer view</title>
 <link rel="icon" href="data:,">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=10">
 <style>
 .tbl{width:100%;border-collapse:collapse;font-size:13.5px;background:#fff}
 .tbl th{position:sticky;top:0;background:var(--navy);color:#fff;text-align:left;padding:9px 8px;font-weight:600;white-space:nowrap;cursor:pointer}
@@ -40,12 +40,12 @@ td.many{background:#fff4e0;color:#8a5a00;font-weight:700}
   <div id="out" class="hide">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
       <div><h1 style="margin:0">Class progress</h1><p class="soft" id="asof" style="margin:4px 0 0"></p></div>
-      <div style="display:flex;gap:10px"><input id="q" placeholder="Search name or roll" style="width:240px"><button class="btn ghost" id="refresh">Refresh</button><button class="btn" id="csv">Download Excel</button></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><select id="sec" style="width:auto"><option value="">All sections</option></select><input id="q" placeholder="Search name or roll" style="width:220px"><button class="btn ghost" id="refresh">&#8635; Refresh</button><button class="btn" id="csv">&#11015; Download Excel</button></div>
     </div>
     <div class="grid" style="margin-top:20px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))" id="kpis"></div>
     <div class="grid g2" style="margin-top:20px">
       <div class="card"><h3>Students who watched each video</h3><div id="vbars"></div></div>
-      <div class="card"><h3>Mocks finished</h3><div id="mbars"></div><p class="soft" style="font-size:13.5px;margin-top:12px">A video counts as watched at 85% played. Scores are Claude's practice scores out of 40. "Typed" counts answers Claude thought were typed rather than spoken.</p></div>
+      <div class="card"><h3>Mock levels</h3><div id="mbars"></div><p class="soft" style="font-size:13.5px;margin-top:12px">A video counts as watched at 85% played. Levels 1 and 2 are practice (best score shown). Level 3 counts once the student submits one report. Honesty and suggested marks are hints: your mark in the Sheet's gold column is final.</p></div>
     </div>
     <h2 style="margin-top:28px">Every student</h2>
     <div class="scroll"><table class="tbl" id="tbl"></table></div>
@@ -58,44 +58,55 @@ td.many{background:#fff4e0;color:#8a5a00;font-weight:700}
 (function(){
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let D=null, sortCol=1, sortDir=1;
+let D=null, sortCol=2, sortDir=1;
 $("key").value=localStorage.getItem("il_admin_key")||"";
+function busy(t){let b=$("busy");if(!b){b=document.createElement("div");b.id="busy";b.className="busy";b.innerHTML='<div class="busyBox"><span class="spin"></span><span id="busyText"></span></div>';document.body.appendChild(b);}$("busyText").textContent=t||"";b.classList.toggle("hide",!t);}
+function toast(t){let e=$("toast");if(!e){e=document.createElement("div");e.id="toast";e.className="toast";document.body.appendChild(e);}e.innerHTML=t;e.style.opacity="1";e.classList.remove("hide");clearTimeout(toast.h);toast.h=setTimeout(()=>{e.style.opacity="0";setTimeout(()=>e.classList.add("hide"),450)},3500);}
 async function load(){
   const k=$("key").value.trim(); if(!k){$("err").textContent="Enter the secret word.";return;}
   if(!CONFIG.trackUrl){$("err").textContent="Tracking is not connected yet: the tracker web app URL is missing in config.js.";return;}
-  $("err").textContent="Loading...";
+  $("err").textContent=""; busy("Loading the latest progress...");
   try{
     const r=await fetch(CONFIG.trackUrl+"?key="+encodeURIComponent(k)); const j=await r.json();
+    busy("");
     if(j.error){$("err").textContent="That secret word is not right.";return;}
-    localStorage.setItem("il_admin_key",k); D=j; $("err").textContent=""; $("keyBox").classList.add("hide"); $("out").classList.remove("hide"); draw();
-  }catch(e){$("err").textContent="Could not load the data. Check your internet and try again.";}
+    localStorage.setItem("il_admin_key",k); D=j; $("keyBox").classList.add("hide"); $("out").classList.remove("hide");
+    const si=D.head.indexOf("Section"), secs=[...new Set(D.rows.map(r=>r[si]).filter(Boolean))].sort(), cur=$("sec").value;
+    $("sec").innerHTML='<option value="">All sections</option>'+secs.map(x=>`<option${x===cur?" selected":""}>${esc(x)}</option>`).join("");
+    draw(); toast("&#10003; Updated just now");
+  }catch(e){busy("");$("err").textContent="Could not load the data. Check your internet and try again.";if(D)toast("&#9888; Could not refresh. Check your internet.");}
 }
+const HON={"Honest":"#b7e1cd","Partly honest":"#fcd9a8","Not honest":"#f4a9a3"};
+function rowsNow(){const h=D.head,si=h.indexOf("Section"),ri=h.indexOf("Roll number"),ni=h.indexOf("Name"),sec=$("sec").value,q=$("q").value.trim().toLowerCase();
+  return D.rows.filter(r=>r[ri]&&(!sec||r[si]===sec)&&(!q||String(r[ri]).toLowerCase().includes(q)||String(r[ni]).toLowerCase().includes(q)));}
 function draw(){
-  const h=D.head, rows=D.rows.filter(r=>r[0]);
+  const h=D.head, all=rowsNow(), rows=all;
   const vi=h.map((x,i)=>/^Video .* %$/.test(x)?i:-1).filter(i=>i>=0);
-  const wi=h.indexOf("Videos watched"), m=[1,2,3].map(n=>h.indexOf("Mock "+n+" score")), fi=h.indexOf("Integrity flags");
-  $("asof").textContent="Updated "+new Date(D.at).toLocaleString("en-IN")+" · "+rows.length+" students";
+  const wi=h.indexOf("Videos watched"), best=[1,2].map(n=>h.indexOf("Mock "+n+" best /40")), fin=h.indexOf("Final submitted /40"), hi=h.indexOf("Honesty"), fl=h.indexOf("Flags (all tries)");
+  $("asof").textContent="Updated "+new Date(D.at).toLocaleString("en-IN")+" · "+rows.length+" students"+($("sec").value?" in "+$("sec").value:"");
   const allV=rows.filter(r=>Number(r[wi])>=vi.length).length;
   const avg=rows.length?(rows.reduce((a,r)=>a+(Number(r[wi])||0),0)/rows.length).toFixed(1):0;
-  $("kpis").innerHTML=[["Students signed in",rows.length],["Average videos watched",avg+" / "+vi.length],["Watched all videos",allV],["Finished all 3 mocks",rows.filter(r=>m.every(i=>r[i]!=="")).length],["Students with integrity flags",rows.filter(r=>fi>=0&&r[fi]).length]].map(([l,v])=>`<div class="card kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+  $("kpis").innerHTML=[["Students signed in",rows.length],["Average videos watched",avg+" / "+vi.length],["Watched all videos",allV],["Final report submitted",rows.filter(r=>r[fin]!=="").length],["Not honest (red)",rows.filter(r=>r[hi]==="Not honest").length]].map(([l,v])=>`<div class="card kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
   $("vbars").innerHTML=vi.map(i=>{const n=rows.filter(r=>Number(r[i])>=85).length;return `<div class="vb"><span class="l">${esc(h[i].replace(" %",""))}</span><span class="tr"><i style="width:${rows.length?n/rows.length*100:0}%"></i></span><span class="v">${n}/${rows.length}</span></div>`}).join("");
-  $("mbars").innerHTML=m.map((i,k)=>{const done=rows.filter(r=>r[i]!=="");const av=done.length?(done.reduce((a,r)=>a+Number(r[i]),0)/done.length).toFixed(1):"-";return `<div class="vb"><span class="l">Mock ${k+1}</span><span class="tr"><i style="width:${rows.length?done.length/rows.length*100:0}%"></i></span><span class="v">${done.length}/${rows.length}</span></div><p class="soft" style="margin:-2px 0 8px 130px;font-size:13px">Average score ${av}</p>`}).join("");
-  const q=$("q").value.trim().toLowerCase();
-  let list=rows.filter(r=>!q||String(r[0]).toLowerCase().includes(q)||String(r[1]).toLowerCase().includes(q));
+  $("mbars").innerHTML=[best[0],best[1],fin].map((i,k)=>{const done=rows.filter(r=>r[i]!=="");const av=done.length?(done.reduce((a,r)=>a+Number(r[i]),0)/done.length).toFixed(1):"-";return `<div class="vb"><span class="l">${k<2?"Level "+(k+1)+" (best)":"Level 3 submitted"}</span><span class="tr"><i style="width:${rows.length?done.length/rows.length*100:0}%"></i></span><span class="v">${done.length}/${rows.length}</span></div><p class="soft" style="margin:-2px 0 8px 130px;font-size:13px">Average score ${av}</p>`}).join("");
+  let list=rows.slice();
   list.sort((a,b)=>{const x=a[sortCol],y=b[sortCol];return (typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y)))*sortDir});
-  const show=h.map((x,i)=>i).filter(i=>i!==3);
+  const hide=["Specialisation","First seen"], show=h.map((x,i)=>i).filter(i=>!hide.includes(h[i]));
   const cell=(r,i)=>{const v=r[i];
     if(vi.includes(i)){const n=Number(v)||0;return `<td class="c">${n>=85?'<span class="ok">&#10003;</span>':n>0?`<span class="part">${n}%</span>`:'<span class="no">-</span>'}</td>`}
-    if(i===fi)return `<td class="${v?"flag":""}">${esc(v)}</td>`;
-    if(/attempts$/.test(h[i]))return `<td class="c${Number(v)>1?" many":""}">${esc(v)}</td>`;
-    if(i===4)return `<td>${v?esc(new Date(v).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})):""}</td>`;
+    if(i===fl)return `<td class="${v?"flag":""}">${esc(v)}</td>`;
+    if(i===hi)return `<td style="background:${HON[v]||""}">${esc(v)}</td>`;
+    if(/^https:\/\//.test(String(v)))return `<td><a href="${esc(v)}" target="_blank" rel="noopener">Open</a></td>`;
+    if(h[i]==="Last seen")return `<td>${v?esc(new Date(v).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})):""}</td>`;
     return `<td${typeof v==="number"?' class="c"':""}>${esc(v)}</td>`};
   $("tbl").innerHTML=`<tr>${show.map(i=>`<th data-i="${i}">${esc(h[i].replace(" %",""))}${sortCol===i?(sortDir>0?" &#9650;":" &#9660;"):""}</th>`).join("")}</tr>`+list.map(r=>`<tr>${show.map(i=>cell(r,i)).join("")}</tr>`).join("");
   $("tbl").querySelectorAll("th").forEach(t=>t.onclick=()=>{const i=Number(t.dataset.i);sortDir=sortCol===i?-sortDir:1;sortCol=i;draw();});
 }
-$("load").onclick=load; $("refresh").onclick=load; $("q").oninput=()=>D&&draw();
+$("load").onclick=load; $("refresh").onclick=load; $("q").oninput=()=>D&&draw(); $("sec").onchange=()=>D&&draw();
 $("key").addEventListener("keydown",e=>{if(e.key==="Enter")load();});
-$("csv").onclick=()=>{const h=D.head,rows=D.rows.filter(r=>r[0]);const blob=makeXlsx(h,rows,{sheet:"Progress",dateCols:[h.indexOf("First seen"),h.indexOf("Last seen")]});const d=new Date();const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="Interview_Lab_progress_"+d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+".xlsx";a.click();};
+$("csv").onclick=async()=>{if(!D)return;busy("Making your Excel file...");await new Promise(z=>setTimeout(z,300));
+  try{const h=D.head,rows=rowsNow();const blob=makeXlsx(h,rows,{sheet:"Students",dateCols:[h.indexOf("First seen"),h.indexOf("Last seen")]});const d=new Date();const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="Interview_Lab_students_"+($("sec").value?$("sec").value+"_":"")+d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+".xlsx";a.click();busy("");toast("&#10003; Excel file downloaded ("+rows.length+" students)");}
+  catch(e){busy("");toast("&#9888; Could not make the file: "+esc(e.message));}};
 if($("key").value&&CONFIG.trackUrl)load();
 })();
 </script>
