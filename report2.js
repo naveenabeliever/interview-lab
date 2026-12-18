@@ -35,7 +35,7 @@ function extract(text) {
 function parse(text) {
   const x = extract(text);
   if (x.lab === "IL1") throw new Error("This result comes from the old version of the interview prompt. Please copy a fresh prompt from this page and do the interview again.");
-  if (x.lab !== "IL2") throw new Error("This is not an Interview Lab result. Copy the result box from the Claude chat where you pasted this page's prompt.");
+  if (x.lab !== "IL2" && x.lab !== "IL3") throw new Error("This is not an Interview Lab result. Copy the result box from the Claude chat where you pasted this page's prompt.");
   const mock = num(x.mock, 0, 9, 0);
   if (![1, 2, 3].includes(mock)) throw new Error("The result does not say which mock it is. Copy the whole result box again.");
   const sc = x.scores || {}, scores = {};
@@ -44,14 +44,14 @@ function parse(text) {
     if (v == null) throw new Error(`The result is incomplete (no score for ${NAME[k]}). Ask Claude: "Please write the full result block again."`);
     if (Array.isArray(v)) v = { s: v[0], why: v[1] };
     if (typeof v !== "object") v = { s: v };
-    scores[k] = { s: num(v.s != null ? v.s : v.score, 1, 5, 3), why: str(v.why || v.reason, 600) || "No reason given.", q: str(v.q || v.quote, 600), five: str(v.five, 600) };
+    scores[k] = { s: num(v.s != null ? v.s : v.score, 1, 5, 3), why: str(v.why || v.reason, 600) || "No reason given.", q: str(v.q || v.quote || v.ev, 600), five: str(v.five, 600) };
   }
   const total = KEYS.reduce((t, k) => t + scores[k].s, 0);
   const sg = x.signals || {};
-  const answers = arr(x.answers).slice(0, 40).map((a, i) => Array.isArray(a) ? { n: i + 1, words: num(a[1], 0, 2000, 0), fit: fitOf(a[2]), topic: str(a[3], 80) } : { n: num(a.n, 1, 99, i + 1), words: num(a.words, 0, 2000, 0), fit: fitOf(a.fit), topic: str(a.topic || a.q, 80) });
+  const answers = arr(x.answers).slice(0, 40).map((a, i) => Array.isArray(a) ? { n: i + 1, words: num(a[1], 0, 2000, 0), fit: fitOf(a[2]), topic: str(a[3], 80) } : { n: num(a.n, 1, 99, i + 1), words: num(a.words, 0, 2000, 0), fit: fitOf(a.fit), topic: str(a.topic || a.q, 80), note: str(a.note, 200), star: str(a.star, 4).toUpperCase().replace(/[^STAR]/g, ""), pf: a.point_first === true ? 1 : a.point_first === false ? 0 : null, num: a.number === true ? 1 : a.number === false ? 0 : null, unv: str(a.unverified, 120) });
   const avg = answers.length ? Math.round(answers.reduce((t, a) => t + a.words, 0) / answers.length) : 0;
   const r = {
-    lab: "IL2", mock, attempt: num(x.try != null ? x.try : x.attempt, 1, 5, 1), code: str(x.code, 20).toUpperCase(),
+    lab: x.lab, mock, attempt: num(x.try != null ? x.try : x.attempt, 1, 5, 1), code: str(x.code, 20).toUpperCase(),
     student: str(x.student, 80), role: str(x.role, 120), company: str(x.company, 120),
     total, scores,
     headline: str(x.headline, 300) || "Your interview, scored area by area.",
@@ -67,7 +67,9 @@ function parse(text) {
       hedges: num(sg.hedges, 0, 99, 0), hedge_example: str(sg.hedge_example, 60) || "none", closing_q: num(sg.closing_q, 0, 20, 0)
     },
     answers,
-    language: arr(x.language).slice(0, 5).map(l => ({ said: str(l.said, 300), better: str(l.better, 300) })).filter(l => l.said && l.better),
+    language: arr(x.language).slice(0, 5).map(l => ({ said: str(l.said, 300), better: str(l.better, 300), times: num(l.times, 0, 99, 0) })).filter(l => l.said && l.better),
+    greeting: x.greeting ? { said: str(x.greeting.said, 200), note: str(x.greeting.note, 200) } : null,
+    exit: x.exit ? { said: str(x.exit.said, 200), note: str(x.exit.note, 200) } : null,
     tips: arr(x.tips).slice(0, 3).map(t => typeof t === "object" && t ? str((t.title ? t.title + ": " : "") + (t.text || ""), 500) : str(t, 500)).filter(Boolean),
     asked: arr(x.asked).slice(0, 30).map(q => str(q, 120)).filter(Boolean),
     integrity: { typed: num((x.integrity || {}).typed, 0, 99, 0), ai_like: num((x.integrity || {}).ai_like, 0, 99, 0), help_requests: num((x.integrity || {}).help_requests, 0, 99, 0), note: str((x.integrity || {}).note, 300) },
@@ -112,6 +114,7 @@ function render(el, r, ctx) {
   h.push(`<section class="rvCard rvTop">${ring(r.total)}<div style="flex:1 1 280px"><span class="rvPill" style="background:${lcol}1f;color:${lcol}">${lv}</span>${diff != null ? ` <span class="rvPill" style="background:${diff >= 0 ? "#e2f4ec" : "#fdeee0"};color:${diff >= 0 ? "#12805c" : "#b5651d"}">${diff > 0 ? `&#9650; Up ${diff}` : diff < 0 ? `&#9660; Down ${-diff}` : "Same"} from your last try</span>` : ""}<h2>${esc(r.headline)}</h2><p class="rvSub">${esc(r.summary)}</p><div class="rvDots" aria-label="Try ${r.attempt} of 5">${dots}<span>Mock ${r.mock} · Try ${r.attempt} of 5</span></div></div></section>`);
   h.push(`<section class="rvCard"><h3>Your 8 areas</h3><p class="rvSub">Tap any bar to see why.</p><div class="rvAreas">${AREAS.map(([k, n]) => { const a = r.scores[k], p = ctx.prev && ctx.prev[k]; return `<button class="rvRow" data-k="${k}" aria-label="${esc(n)}, ${a.s} out of 5. Show why"><span class="rvLab">${esc(n)}</span><span class="rvTr"><i style="background:${scol(a.s)}" data-w="${a.s * 20}"></i>${p ? `<b style="left:${p * 20}%" title="last try: ${p}"></b>` : ""}</span><span class="rvSc" style="color:${scol(a.s)}">${a.s}/5</span><span class="rvQ">?</span></button>`; }).join("")}</div>${ctx.prev ? '<p class="rvSub" style="margin:8px 0 0">The thin dark line on a bar marks your last try.</p>' : ""}</section>`);
   if (r.strengths.length) h.push(`<section class="rvCard"><h3>&#11088; What is already working</h3><div class="rvGrid">${r.strengths.map(s => `<div class="rvGood"><b>${esc(NAME[s.area])}</b><blockquote>${esc(s.q)}</blockquote><p>${esc(s.why)}</p></div>`).join("")}</div></section>`);
+  if (r.greeting || r.exit) h.push(`<section class="rvCard"><h3>&#128075; Your first and last impression</h3><p class="rvSub">How you walked in and how you left.</p><div class="rvGrid">${[["Walking in", r.greeting], ["Leaving", r.exit]].filter(z => z[1]).map(([t, g]) => `<div class="rvImp"><b>${t}</b><blockquote>${esc(g.said ? "\u201c" + g.said + "\u201d" : "(nothing said)")}</blockquote><p>${esc(g.note)}</p></div>`).join("")}</div></section>`);
   if (r.lifts.length) h.push(`<section class="rvCard"><h3>&#127919; Your next ${r.lifts.length === 1 ? "step" : r.lifts.length + " steps"}</h3><p class="rvSub">Your next interview checks each one.</p>${r.lifts.map((l, i) => `<div class="rvStep"><span class="rvN">${i + 1}</span><div><b>${esc(NAME[l.area])}</b>${l.q ? `<p class="rvQt">${esc(l.q)}</p>` : ""}<p><b>Fix:</b> ${esc(l.fix)}</p>${l.rewrite ? `<p class="rvSay"><b>Try saying:</b> ${esc(l.rewrite)}</p>` : ""}${l.drill ? `<p class="rvDrill">&#9201; <b>10-minute drill:</b> ${esc(l.drill)}</p>` : ""}</div></div>`).join("")}</section>`);
   if (r.checks.length) { const f = r.checks.filter(c => c.status === "fixed").length; h.push(`<section class="rvCard"><h3>&#9989; Feedback check <span class="rvPill" style="background:#e2f4ec;color:#12805c">${f} of ${r.checks.length} fixed</span></h3><p class="rvSub">Every next step from your earlier tries, checked again.</p>${r.checks.map(c => `<div class="rvChk"><span class="rvPill" style="background:${ST[c.status][1]}1f;color:${ST[c.status][1]}">${ST[c.status][0]}</span><div><b>${esc(c.step)}</b> <small>${esc(c.from)}</small><p>${esc(c.q)}</p></div></div>`).join("")}</section>`); }
   const s = r.signals;
@@ -127,12 +130,12 @@ function render(el, r, ctx) {
     const max = Math.max(250, ...r.answers.map(a => a.words));
     h.push(`<section class="rvCard"><h3>Answer map</h3><p class="rvSub">One bar per answer. Taller = more words. Tap a bar.</p><div class="rvMap"><div class="rvBand" style="bottom:${80 / max * 100}%;height:${100 / max * 100}%"></div>${r.answers.map((a, i) => `<button data-a="${i}" style="height:${Math.max(3, a.words / max * 100)}%;background:${FC[a.fit]}" aria-label="Answer ${a.n}, ${a.words} words"></button>`).join("")}</div><div class="rvNums">${r.answers.map(a => `<span>${a.n}</span>`).join("")}</div><div class="rvLeg"><span><i style="background:${FC.on}"></i>answered</span><span><i style="background:${FC.partly}"></i>partly</span><span><i style="background:${FC.off}"></i>drifted off</span><span><i style="background:#e3f1e6"></i>good length</span></div></section>`);
   }
-  if (r.language.length) h.push(`<section class="rvCard"><h3>&#128172; Say it this way</h3>${r.language.map(l => `<div class="rvLang"><span class="said">${esc(l.said)}</span><span class="arr">&#8594;</span><span class="better">${esc(l.better)}</span></div>`).join("")}</section>`);
+  if (r.language.length) h.push(`<section class="rvCard"><h3>&#128172; Say it this way</h3>${r.language.map(l => `<div class="rvLang"><span class="said">${esc(l.said)}${l.times > 1 ? ` <small>(${l.times} times)</small>` : ""}</span><span class="arr">&#8594;</span><span class="better">${esc(l.better)}</span></div>`).join("")}</section>`);
   if (r.tips.length) h.push(`<section class="rvCard"><h3>&#128188; Workplace tips</h3><ul class="rvTips">${r.tips.map(t => `<li>${esc(t)}</li>`).join("")}</ul></section>`);
   h.push(`<p class="rvFoot">Practice guidance from an AI interviewer. It cannot hear your voice, pace or pauses. Mock code ${esc(r.code)}.</p>`);
   el.innerHTML = h.join("");
   el.querySelectorAll(".rvRow").forEach(b => b.onclick = () => { const k = b.dataset.k, a = r.scores[k]; pop(NAME[k], a.s + "/5", scol(a.s), [["WHY THIS SCORE", a.why], ["FROM YOUR ANSWER", a.q], ["WHAT A 5 SOUNDS LIKE", a.five, "five"]]); });
-  el.querySelectorAll(".rvMap button").forEach(b => b.onclick = () => { const a = r.answers[b.dataset.a]; pop(`Answer ${a.n}${a.topic ? ": " + a.topic : ""}`, a.words + " words", FC[a.fit], [["HOW IT WENT", ({ on: "Answered the question.", partly: "Partly answered: the main point came late or was missing.", off: "Drifted away from the question." })[a.fit] + (a.words < 80 ? " Short: add an example or a result." : a.words > 180 ? " Long: start with your point, then one example." : " Good length.")], ["AIM FOR", "80 to 180 words (about 40 to 80 seconds): point first, one example with a number, then the result.", "five"]]); });
+  el.querySelectorAll(".rvMap button").forEach(b => b.onclick = () => { const a = r.answers[b.dataset.a]; pop(`Answer ${a.n}${a.topic ? ": " + a.topic : ""}`, a.words + " words", FC[a.fit], [["HOW IT WENT", ({ on: "Answered the question.", partly: "Partly answered: the main point came late or was missing.", off: "Drifted away from the question." })[a.fit] + (a.words < 80 ? " Short: add an example or a result." : a.words > 180 ? " Long: start with your point, then one example." : " Good length.")], ["NOTE", a.note], ["CHECKS", [a.pf === 1 ? "point first \u2713" : a.pf === 0 ? "point came late" : "", a.num === 1 ? "has a number \u2713" : a.num === 0 ? "no number" : "", a.star ? "story parts: " + a.star.split("").join(" ") : ""].filter(Boolean).join(" \u00b7 ")], ["AIM FOR", "80 to 180 words (about 40 to 80 seconds): point first, one example with a number, then the result.", "five"]]); });
   requestAnimationFrame(() => setTimeout(() => {
     el.querySelectorAll(".rvTr i").forEach(i => i.style.width = i.dataset.w + "%");
     el.querySelectorAll(".rvRing .v").forEach(c => c.setAttribute("stroke-dasharray", c.dataset.d));
@@ -158,5 +161,5 @@ async function pdf(r, st, ctx) {
 }
 function fileName(st) { return `${String(st.name || "Student").trim().replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "")}_${String(st.roll || "").replace(/[^A-Za-z0-9]/g, "")}.pdf`; }
 
-window.IL2 = { parse, render, pdf, fileName, AREAS, KEYS, NAME, level };
+window.IL2 = { parse, extract, render, pdf, fileName, AREAS, KEYS, NAME, level };
 })();

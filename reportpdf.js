@@ -145,6 +145,41 @@ function strengths(P, r) {
   P.y += h + 6;
 }
 
+function impressions(P, r) {
+  const g = [["Walking in", r.greeting], ["Leaving", r.exit]].filter(z => z[1]);
+  if (!g.length) return;
+  const gap = 5, w = (CW - gap) / 2;
+  const said = x => x.said ? "\u201c" + x.said + "\u201d" : "(nothing said)";
+  const h = Math.max(...g.map(([, x]) => 12 + P.th(said(x), w - 8, 7.8, "regular", 1.35) + P.th(x.note, w - 8, 7.8, "regular", 1.35)), 20);
+  P.need(h + 26);
+  P.title("Your first and last impression", "How you walked in and how you left.");
+  g.forEach(([t, x], i) => {
+    const xx = M + i * (w + gap), y = P.y;
+    P.rect(xx, y, w, h, "#eef2fb", 2.5);
+    P.text(t, xx + 4, y + 3.5, w - 8, 9, "bold", NAVY, 1.2);
+    let yy = y + 9.5;
+    yy += P.text(said(x), xx + 4, yy, w - 8, 7.8, "regular", SOFT, 1.35) + 1;
+    P.text(x.note, xx + 4, yy, w - 8, 7.8, "regular", INK, 1.35);
+  });
+  P.y += h + 6;
+}
+
+function answerNotes(P, r) {
+  const a = (r.answers || []).filter(x => x.note);
+  if (!a.length) return;
+  P.title("Answer by answer", "One line on each answer, in order.");
+  a.forEach(x => {
+    const tags = [x.pf === 1 ? "point first" : "", x.num === 1 ? "number" : "", x.star ? x.star.split("").join("") : ""].filter(Boolean).join(" \u00b7 ");
+    const left = `Q${x.n}  ${x.topic || ""}`, lw = 46;
+    const h = Math.max(P.th(left, lw, 7.6, "semibold", 1.3), P.th(x.note + (tags ? "  (" + tags + ")" : ""), CW - lw - 3, 7.6, "regular", 1.3)) + 2;
+    P.need(h + 1); const y = P.y;
+    P.text(left, M, y, lw, 7.6, "semibold", NAVY, 1.3);
+    P.text(x.note + (tags ? "  (" + tags + ")" : ""), M + lw + 3, y, CW - lw - 3, 7.6, "regular", INK, 1.3);
+    P.y += h + 1;
+  });
+  P.y += 4;
+}
+
 function nextSteps(P, r) {
   if (!r.lifts || !r.lifts.length) return;
   P.title(r.lifts.length === 1 ? "Your next step" : `Your ${r.lifts.length} next steps`, "Fix these before your next try. Your next interview will check each one.");
@@ -221,7 +256,7 @@ function language(P, r) {
   r.language.forEach(l => {
     const h = Math.max(P.th(l.said, half - 4, 7.8, "regular", 1.35), P.th(l.better, half - 4, 7.8, "regular", 1.35)) + 3;
     P.need(h + 1.5); const y = P.y;
-    P.text("\u2717  " + l.said, M, y, half, 7.8, "regular", ORANGE, 1.35);
+    P.text("\u2717  " + l.said + (l.times > 1 ? ` (${l.times}x)` : ""), M, y, half, 7.8, "regular", ORANGE, 1.35);
     P.text("\u2192", M + half + 1, y, 6, 8, "bold", FAINT, 1.35);
     P.text(l.better, M + half + 8, y, half, 7.8, "semibold", GREEN, 1.35);
     P.y += h + 1.5;
@@ -324,18 +359,20 @@ function build(r, st, opt) {
     P.need(74); radar(P, M + CW / 2, P.y + 34, 27, hist.tries[0].scores, Object.fromEntries(AREAS.map(([k]) => [k, r.scores[k].s]))); P.y += 74;
     signals(P, r); answerMap(P, r);
     P.newPage();
-    checks(P, r); language(P, r);
+    impressions(P, r); checks(P, r); language(P, r); answerNotes(P, r);
     P.newPage();
     nextSteps(P, r); tips(P, r);
   } else {
     headline(P, r, prevTotal);
     areaBars(P, r, prev);
     strengths(P, r);
+    impressions(P, r);
     nextSteps(P, r);
     checks(P, r);
     signals(P, r);
     answerMap(P, r);
     language(P, r);
+    answerNotes(P, r);
   }
   header(P, r, st, opt.kind || (r.mock === 3 ? "FINAL REPORT \u00b7 MOCK 3" : `MOCK ${r.mock} \u00b7 TRY ${r.attempt || 1} OF 5`));
   return P.d;

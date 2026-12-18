@@ -7,7 +7,7 @@
 <title>Interview Lab · Trainer view</title>
 <link rel="icon" href="data:,">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 <style>
 .tbl{width:100%;border-collapse:collapse;font-size:13.5px;background:#fff}
 .tbl th{position:sticky;top:0;background:var(--navy);color:#fff;text-align:left;padding:9px 8px;font-weight:600;white-space:nowrap;cursor:pointer}
@@ -47,6 +47,14 @@ td.many{background:#fff4e0;color:#8a5a00;font-weight:700}
       <div class="card"><h3>Students who watched each video</h3><div id="vbars"></div></div>
       <div class="card"><h3>Mock levels</h3><div id="mbars"></div><p class="soft" style="font-size:13.5px;margin-top:12px">A video counts as watched at 85% played. Levels 1 and 2 are practice (best score shown). Level 3 counts once the student submits one report. Honesty and suggested marks are hints: your mark in the Sheet's gold column is final.</p></div>
     </div>
+    <div class="card" style="margin-top:20px">
+      <h3>&#128269; Check a chat: did the student change the prompt?</h3>
+      <p class="soft" style="font-size:14px;margin-top:0">For a submitted Mock 3. Open the student's Claude chat link, select the whole chat (Ctrl+A or Cmd+A), copy it, and paste it below. If the prompt shows as a "pasted" box in the chat, click it and copy its text instead. This compares it, sentence by sentence, with the exact prompt the website gave that student.</p>
+      <label for="ckWho">Student</label><select id="ckWho"></select>
+      <label for="ckText" style="margin-top:10px">Pasted chat</label><textarea id="ckText" rows="5" placeholder="Paste the chat here"></textarea>
+      <div style="margin-top:12px"><button class="btn acc" id="ckGo">Check</button></div>
+      <div id="ckOut" style="margin-top:14px"></div>
+    </div>
     <h2 style="margin-top:28px">Every student</h2>
     <div class="scroll"><table class="tbl" id="tbl"></table></div>
   </div>
@@ -54,6 +62,8 @@ td.many{background:#fff4e0;color:#8a5a00;font-weight:700}
 <script src="config.js?v=3"></script>
 <script src="lib/fflate.min.js"></script>
 <script src="lib/xlsx-lite.js?v=1"></script>
+<script src="prompts.js?v=8"></script>
+<script src="checks.js?v=1"></script>
 <script>
 (function(){
 const $=id=>document.getElementById(id);
@@ -73,7 +83,7 @@ async function load(){
     localStorage.setItem("il_admin_key",k); D=j; $("keyBox").classList.add("hide"); $("out").classList.remove("hide");
     const si=D.head.indexOf("Section"), secs=[...new Set(D.rows.map(r=>r[si]).filter(Boolean))].sort(), cur=$("sec").value;
     $("sec").innerHTML='<option value="">All sections</option>'+secs.map(x=>`<option${x===cur?" selected":""}>${esc(x)}</option>`).join("");
-    draw(); toast("&#10003; Updated just now");
+    draw(); fillWho(); toast("&#10003; Updated just now");
   }catch(e){busy("");$("err").textContent="Could not load the data. Check your internet and try again.";if(D)toast("&#9888; Could not refresh. Check your internet.");}
 }
 const HON={"Honest":"#b7e1cd","Partly honest":"#fcd9a8","Not honest":"#f4a9a3"};
@@ -102,6 +112,20 @@ function draw(){
   $("tbl").innerHTML=`<tr>${show.map(i=>`<th data-i="${i}">${esc(h[i].replace(" %",""))}${sortCol===i?(sortDir>0?" &#9650;":" &#9660;"):""}</th>`).join("")}</tr>`+list.map(r=>`<tr>${show.map(i=>cell(r,i)).join("")}</tr>`).join("");
   $("tbl").querySelectorAll("th").forEach(t=>t.onclick=()=>{const i=Number(t.dataset.i);sortDir=sortCol===i?-sortDir:1;sortCol=i;draw();});
 }
+function fillWho(){if(!D||!D.fhead)return;const f=D.fhead,ni=f.indexOf("Name"),ri=f.indexOf("Roll number"),ci=f.indexOf("Mock code"),cur=$("ckWho").value;
+  $("ckWho").innerHTML='<option value="">Choose a student who submitted Mock 3</option>'+D.frows.filter(r=>r[ci]).map(r=>`<option value="${esc(r[ci])}"${r[ci]===cur?" selected":""}>${esc(r[ni])} (${esc(r[ri])})</option>`).join("");}
+const SECN={start:"Top: student details, resume, job, history",part_1_welcome:"Welcome rules",part_2_interview:"Interview rules",question_bank:"Question bank",what_to_assess:"What to assess",locked_rubric:"Scoring rubric",feedback_style:"Feedback style",part_3_result:"Result rules (or added at the end)"};
+$("ckGo").onclick=async()=>{const code=$("ckWho").value,txt=$("ckText").value;const out=$("ckOut");
+  if(!code){out.innerHTML='<p class="err">Choose a student first.</p>';return;} if(txt.length<200){out.innerHTML='<p class="err">Paste the whole chat first.</p>';return;}
+  busy("Fetching the original prompt...");
+  try{const j=await (await fetch(CONFIG.trackUrl+"?key="+encodeURIComponent($("key").value.trim())+"&prompt="+encodeURIComponent(code))).json();busy("");
+    if(!j.text){out.innerHTML='<p class="err">The original prompt for this student was not saved (they may have submitted from a different laptop than the one they copied the prompt on). Use the seals and flags in the Final reports tab instead.</p>';return;}
+    const r=ILCheck.compareChat(j.text,txt);
+    if(!r.found){out.innerHTML='<p class="err">The prompt was not found in what you pasted. If the chat shows the prompt as a "pasted" box, click that box, copy its text, and paste that here.</p>';return;}
+    if(r.same){out.innerHTML='<p class="status ok">&#9989; Unchanged: the prompt in this chat is exactly what the website gave.</p>';return;}
+    const by={};r.changes.forEach(c=>(by[c.section]=by[c.section]||[]).push(c));
+    out.innerHTML=`<p class="status warn">&#9888;&#65039; Changed: ${r.changes.length} sentence(s) differ from the original.</p>`+Object.keys(by).map(k=>`<h4 style="margin:12px 0 6px">${esc(SECN[k]||k)}</h4>`+by[k].slice(0,40).map(c=>`<div style="padding:6px 10px;margin:4px 0;border-radius:8px;font-size:14px;background:${c.type==="added"?"#fff4e0":"#fde2e0"}"><b>${c.type==="added"?"Added by student":"Removed by student"}:</b> ${esc(c.text)}</div>`).join("")).join("")+(r.cutAtEnd?'<p class="soft">Note: the end of the prompt was not found in the paste.</p>':"");
+  }catch(e){busy("");out.innerHTML='<p class="err">Could not fetch the original prompt. Check your internet.</p>';}};
 $("load").onclick=load; $("refresh").onclick=load; $("q").oninput=()=>D&&draw(); $("sec").onchange=()=>D&&draw();
 $("key").addEventListener("keydown",e=>{if(e.key==="Enter")load();});
 $("csv").onclick=async()=>{if(!D)return;busy("Making your Excel file...");await new Promise(z=>setTimeout(z,300));

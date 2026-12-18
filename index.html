@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 
@@ -135,7 +135,7 @@
 
       <div class="flowPane" id="fp3">
         <p style="margin-top:0">&#128230; In Claude, click <b>Copy</b> on the result box at the end (it starts with <code>{"lab"</code>) and paste it here, within 2 hours of copying the prompt.</p>
-        <textarea id="resultPaste" autocomplete="off" spellcheck="false" placeholder='{"lab": "IL2", "mock": 1, ...}' style="min-height:120px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px"></textarea>
+        <textarea id="resultPaste" autocomplete="off" spellcheck="false" placeholder='{"lab": "IL3", "mock": 1, ...}' style="min-height:120px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px"></textarea>
         <div class="paneNav"><button class="btn ghost" data-next="2">&#8592; Interview</button><button class="btn acc big" id="makeReport">&#10024; Make my report</button></div>
         <p class="status" id="repMsg" aria-live="polite"></p>
       </div>
@@ -209,9 +209,10 @@
 
 <script src="lib/jspdf.umd.min.js"></script>
 <script src="config.js?v=3"></script>
-<script src="prompts.js?v=7"></script>
-<script src="reportpdf.js?v=1"></script>
-<script src="report2.js?v=1"></script>
-<script src="app.js?v=22"></script>
+<script src="prompts.js?v=8"></script>
+<script src="checks.js?v=1"></script>
+<script src="reportpdf.js?v=2"></script>
+<script src="report2.js?v=2"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>

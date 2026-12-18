@@ -32,7 +32,7 @@ function stateBody() {
 }
 function markDirty(now) { LS.set("dirty", 1); clearTimeout(markDirty.h); markDirty.h = setTimeout(flush, now ? 50 : 4000); }
 function mergeTries(a, b) { // union by mock code; a finished try beats an open one, an open one beats a skipped one
-  const rank = x => x.status === "done" && x.r ? 3 : x.status === "open" ? 2 : 1, out = {};
+  const rank = x => x.status === "done" && x.r ? 3 : x.status === "flagged" ? 2.5 : x.status === "open" ? 2 : 1, out = {};
   [1, 2, 3].forEach(m => {
     const list = (Array.isArray(a[m]) ? a[m] : []).slice();
     (Array.isArray(b && b[m]) ? b[m] : []).forEach(x => { if (!x || !x.code) return; const i = list.findIndex(y => y.code === x.code); if (i < 0) list.push(x); else if (rank(x) > rank(list[i])) list[i] = x; });
@@ -214,7 +214,7 @@ $("pwEye").onclick = () => { const t = $("stPw").type === "password"; $("stPw").
 })));
 $("stRoll").addEventListener("input", () => { const el = $("stRoll"), pos = el.selectionStart, v = el.value.toUpperCase().replace(/[^A-Z0-9\/-]/g, ""); if (v !== el.value) { const cut = el.value.slice(0, pos).toUpperCase().replace(/[^A-Z0-9\/-]/g, "").length; el.value = v; el.setSelectionRange(cut, cut); } });
 ["stName", "stRoll", "stPw", "stPw2"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") $("dmSave").click(); }));
-const PROGRESS_KEYS = ["watch", "pos", "tries", "frozen", "sub3", "link3", "pastes", "inputs", "where", "queue", "dirty", "results", "codes", "links", "submitted", "timer"];
+const PROGRESS_KEYS = ["prompts", "watch", "pos", "tries", "frozen", "sub3", "link3", "pastes", "inputs", "where", "queue", "dirty", "results", "codes", "links", "submitted", "timer"];
 function becomeStudent(st, pw, data) {
   const old = LS.get("student", null);
   if (!old || old.roll !== st.roll) { // someone else used this laptop before: start clean
@@ -378,9 +378,9 @@ document.addEventListener("keydown", e => {
 /* ---------- mock room (v2: 3 levels, up to 5 tries each) ---------- */
 const MAXTRY = 5, LIMIT_MIN = 120;
 const MOCKINFO = {
-  1: { name: "Foundation", kind: "Practice", q: "16 to 20 questions", icon: "&#127793;", blurb: "A friendly HR round on your resume and the basics." },
-  2: { name: "Depth", kind: "Practice", q: "16 to 20 questions", icon: "&#128269;", blurb: "Deeper questions, a short case, and your Mock 1 next steps." },
-  3: { name: "Final panel", kind: "Final", q: "22 to 25 questions", icon: "&#127942;", blurb: "A real panel with mild pressure. You submit one report." }
+  1: { name: "Foundation", kind: "Practice", q: "12 to 15 questions", icon: "&#127793;", blurb: "A friendly HR round on your resume and the basics." },
+  2: { name: "Depth", kind: "Practice", q: "12 to 15 questions", icon: "&#128269;", blurb: "Deeper questions, a short case, and your Mock 1 next steps." },
+  3: { name: "Final panel", kind: "Final", q: "16 to 20 questions", icon: "&#127942;", blurb: "A real panel with mild pressure. You submit one report." }
 };
 let mock = 1, flow = 1, viewing = null;
 const getT = () => { const t = LS.get("tries", {}); [1, 2, 3].forEach(m => { if (!Array.isArray(t[m])) t[m] = []; }); return t; };
@@ -405,7 +405,11 @@ function promptData(t, m, n) {
   const prior = before(t, m, n), steps = stepsBefore(t, m, n).filter(s => s.status !== "fixed").slice(-8);
   const asked = [...new Set(prior.flatMap(x => x.r.asked || []))].slice(-70);
   const earlier = prior.map(x => ({ id: `M${x.m} T${x.n}`, total: x.r.total, scores: Object.fromEntries(IL2.KEYS.map(k => [k, x.r.scores[k].s])) }));
-  return { steps: steps.map(s => ({ id: s.id, from: s.from, step: s.step })), asked, earlier };
+  const lt = prior[prior.length - 1];
+  const last = lt ? { id: `Mock ${lt.m} Try ${lt.n}`, total: lt.r.total,
+    best: (lt.r.strengths || []).map(z => `${IL2.NAME[z.area] || z.area}: ${z.why}${z.q ? " (" + z.q + ")" : ""}`).slice(0, 2),
+    work: (lt.r.lifts || []).map(z => `${IL2.NAME[z.area] || z.area}: ${z.fix}`).slice(0, 3) } : null;
+  return { steps: steps.map(s => ({ id: s.id, from: s.from, step: s.step, area: s.area })), asked, earlier, last };
 }
 function reportCtx(t, m, n) {
   const prior = before(t, m, n), last = prior[prior.length - 1];
@@ -464,7 +468,7 @@ function badges(t) {
 }
 
 /* ---------- render ---------- */
-const DOTS = (list, cur) => Array.from({ length: MAXTRY }, (_, i) => { const x = list[i]; return `<i class="${x ? (x.status === "done" ? "f" : x.status === "open" ? "o" : "s") : ""}${cur && x && x.n === cur ? " c" : ""}" title="${x ? `Try ${x.n}: ${x.status === "done" ? x.r.total + "/40" : x.status === "open" ? "in progress" : "not finished"}` : "not used"}"></i>`; }).join("");
+const DOTS = (list, cur) => Array.from({ length: MAXTRY }, (_, i) => { const x = list[i]; return `<i class="${x ? (x.status === "done" ? "f" : x.status === "open" ? "o" : "s") : ""}${cur && x && x.n === cur ? " c" : ""}" title="${x ? `Try ${x.n}: ${x.status === "done" ? x.r.total + "/40" : x.status === "open" ? "in progress" : x.status === "flagged" ? "could not be verified" : "not finished"}` : "not used"}"></i>`; }).join("");
 function renderMock() {
   const t = getT(), fz = LS.get("frozen", {}), sub = LS.get("sub3", null);
   if (!renderMock.init) { mock = [3, 2, 1].find(m => stateOf(m, t, fz, sub) !== "locked") || 1; if ([1, 2, 3].includes(WHERE.mock) && stateOf(WHERE.mock, t, fz, sub) !== "locked") mock = WHERE.mock; renderMock.init = true; }
@@ -500,7 +504,7 @@ function renderMock() {
     const d = x.status === "done" && x.r, prev = d ? reportCtx(t, mock, x.n).prevTotal : null, diff = d && prev != null ? x.r.total - prev : null;
     const when = new Date(x.made_at || x.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
     return `<div class="tryCard ${x.status}${sub && sub.code === x.code ? " subd" : ""}"><span class="tn">Try ${x.n}</span>${d ? `<b class="ts">${x.r.total}<small>/40</small></b>${diff != null ? `<span class="td ${diff >= 0 ? "up" : "down"}">${diff > 0 ? "&#9650; " + diff : diff < 0 ? "&#9660; " + -diff : "="}</span>` : ""}<span class="tw">${when}</span><span class="tb"><button class="btn sm" data-view="${x.n}">View</button><button class="btn sm ghost" data-pdf="${x.n}" aria-label="Download PDF of try ${x.n}">PDF</button></span>${sub && sub.code === x.code ? '<span class="tsub">&#9989; Submitted</span>' : ""}`
-      : x.status === "open" ? `<b class="ts dim">&#9203;</b><span class="tw">Started ${when}</span><span class="tb"><button class="btn sm acc" data-goflow="3">Paste result</button></span>` : `<b class="ts dim">&mdash;</b><span class="tw">Not finished (replaced by a newer try)</span>`}</div>`;
+      : x.status === "open" ? `<b class="ts dim">&#9203;</b><span class="tw">Started ${when}</span><span class="tb"><button class="btn sm acc" data-goflow="3">Paste result</button></span>` : x.status === "flagged" ? `<b class="ts dim">&#9888;&#65039;</b><span class="tw">Could not be verified: the prompt or the result was changed</span>` : `<b class="ts dim">&mdash;</b><span class="tw">Not finished (replaced by a newer try)</span>`}</div>`;
   }).join("") : `<p class="soft" style="margin:0">Each try gives you a report. You can look back at every one and download it.</p>`;
   $("tries").querySelectorAll("[data-view]").forEach(b => b.onclick = () => openReport(mock, Number(b.dataset.view)));
   $("tries").querySelectorAll("[data-pdf]").forEach(b => b.onclick = () => downloadPdf(mock, Number(b.dataset.pdf), b));
@@ -553,12 +557,15 @@ $("copyPrompt").onclick = () => needDetails(async () => {
   t = getT();
   const n = reuse ? reuse.n : t[mock].length + 1, code = reuse ? reuse.code : newCode(mock);
   const pd = promptData(t, mock, n), st = LS.get("student", {});
-  const text = window.buildPrompt(mock, Object.assign({ name: st.name, spec: st.spec, resume, jd, code, tryNo: n, jdChanged: mock === 3 && $("jdChanged").checked }, pd));
+  const jdc = mock === 3 && $("jdChanged").checked;
+  const fresh = jdc && !t[3].some(y => y.n < n && y.fresh);
+  const text = window.buildPrompt(mock, Object.assign({ name: st.name, sec: st.sec, roll: st.roll, spec: st.spec, resume, jd, code, tryNo: n, jdChanged: jdc, freshProfile: reuse ? !!reuse.fresh : fresh }, pd));
   const ok = await copyText(text);
   if (!ok) { say("warn", "Copy did not work in this browser. Please try Google Chrome."); return; }
+  { const pr = LS.get("prompts", {}); pr[code] = text; const keys = Object.keys(pr); while (keys.length > 16) delete pr[keys.shift()]; LS.set("prompts", pr); } // exact prompt kept on this laptop for the trainer's chat check
   if (!reuse) {
     t[mock].forEach(x => { if (x.status === "open") x.status = "skipped"; });
-    t[mock].push({ n, code, at: new Date().toISOString(), status: "open", steps: pd.steps });
+    t[mock].push({ n, code, at: new Date().toISOString(), status: "open", steps: pd.steps, fresh: fresh || undefined });
     saveT(t);
     if (mock > 1) { const f = LS.get("frozen", {}); for (let m = 1; m < mock; m++) f[m] = true; LS.set("frozen", f); markDirty(true); }
     track("prompt", "mock" + mock, n, { code });
@@ -573,12 +580,14 @@ $("copyPrompt").onclick = () => needDetails(async () => {
 /* ---------- step 3: make the report ---------- */
 $("makeReport").onclick = () => needDetails(async () => {
   const say = (c, x) => { $("repMsg").className = "status " + c; $("repMsg").textContent = x; };
-  let r;
-  try { r = IL2.parse($("resultPaste").value); } catch (e) { say("warn", e.message); return; }
+  let r, raw;
+  try { raw = IL2.extract($("resultPaste").value); r = IL2.parse($("resultPaste").value); } catch (e) { say("warn", e.message); return; }
+  if (r.lab !== "IL3") { say("warn", "This result comes from an older version of the interview prompt. Please copy a fresh prompt from this page and do the interview again."); return; }
   if (r.mock !== mock) { say("warn", `This is a Mock ${r.mock} result, but you are in Mock ${mock}. Tap Level ${r.mock} on the map first.`); return; }
   const t = getT(), x = t[mock].find(y => y.code === r.code);
   if (!x) { say("warn", r.code ? `This result's mock code (${r.code}) does not match any Mock ${mock} prompt copied on this page. Copy the prompt in step 2 and do the interview in a new Claude chat.` : "This result has no mock code. Copy the prompt in step 2 and do the interview in a new Claude chat."); return; }
   if (x.status === "done") { say("ok", `This is your Try ${x.n} report (${x.r.total}/40).`); openReport(mock, x.n); return; }
+  if (x.status === "flagged") { say("warn", `Try ${x.n} could not be verified, so it cannot count. Copy a fresh prompt in step 2 and paste it into Claude without changing anything.`); return; }
   if (x.status === "skipped") { say("warn", `This result belongs to Try ${x.n}, which was replaced when you started a newer try. Paste the result of your latest try.`); return; }
   const fz = LS.get("frozen", {}); if (fz[mock] || (mock === 3 && LS.get("sub3", null))) { say("warn", `Mock ${mock} is closed, so new results cannot be added.`); return; }
   const mins = Math.max(0, Math.round((Date.now() - Date.parse(x.at)) / 60000));
@@ -586,14 +595,24 @@ $("makeReport").onclick = () => needDetails(async () => {
     say("warn", `This result came ${mins >= 180 ? Math.floor(mins / 60) + " hours" : mins + " minutes"} after you copied the prompt. Each try must be finished in one sitting, within 2 hours. Copy a fresh prompt in step 2 and start again.`);
     track("late", "mock" + mock, mins, { code: r.code }); return;
   }
+  const vf = window.ILCheck.verify(raw, { mock, tryNo: x.n, code: x.code, steps: x.steps || [] });
+  if (vf.level === "red") {
+    x.status = "flagged"; x.flag = { at: new Date().toISOString(), why: vf.red.concat(vf.orange).slice(0, 8) }; saveT(t);
+    track("flag", "mock" + mock, x.n, { code: x.code, n: x.n, why: x.flag.why.join(" | ").slice(0, 900) });
+    const p = LS.get("pastes", {}); delete p[mock]; LS.set("pastes", p); $("resultPaste").value = "";
+    renderMock();
+    ask({ icon: "&#9888;&#65039;", title: "This report could not be verified", text: `Try ${x.n} does not match the prompt this page gave you, so it cannot count. Your trainer can see why. Please copy a fresh prompt in step 2, paste it into a new Claude chat <b>without changing anything</b>, and do the interview again.`, ok: "OK", cancel: false });
+    return;
+  }
   busy("Making your report...");
   await new Promise(z => setTimeout(z, 350));
   const snap = x.steps || [];
   r.checks = r.checks.map(c => { const s = snap.find(z => z.id === c.id); return s ? Object.assign(c, { from: s.from, step: s.step }) : null; }).filter(Boolean);
   r.attempt = x.n; x.r = r; x.status = "done"; x.made_at = new Date().toISOString(); x.mins = mins;
+  if (vf.level === "orange") x.check = { level: "orange", why: vf.orange.slice(0, 8) };
   saveT(t);
   const ctx = reportCtx(t, mock, x.n);
-  track("try", "mock" + mock, r.total, { code: r.code, n: x.n, mins, prompt_at: x.at, questions: r.questions_asked, typed: r.integrity.typed, ai: r.integrity.ai_like, help: r.integrity.help_requests, note: r.integrity.note, scores: Object.fromEntries(IL2.KEYS.map(k => [k, r.scores[k].s])) });
+  track("try", "mock" + mock, r.total, { code: r.code, n: x.n, mins, prompt_at: x.at, questions: r.questions_asked, typed: r.integrity.typed, ai: r.integrity.ai_like, help: r.integrity.help_requests, note: r.integrity.note, check: vf.level, check_why: vf.orange.join(" | ").slice(0, 900), scores: Object.fromEntries(IL2.KEYS.map(k => [k, r.scores[k].s])) });
   const p = LS.get("pastes", {}); delete p[mock]; LS.set("pastes", p); $("resultPaste").value = "";
   busy("");
   say("ok", `Try ${x.n} report ready: ${r.total}/40.`);
@@ -674,7 +693,7 @@ async function sendFinal() {
     const pdf64 = doc.output("datauristring").split(",")[1];
     const d = allDone(t);
     const journey = d.map(y => ({ m: y.m, n: y.n, total: y.r.total }));
-    const body = JSON.stringify({ auth: { roll: a.roll, name: a.name, pw: a.pw }, final: { n: x.n, code: x.code, chat, total: x.r.total, questions: x.r.questions_asked, checks: (() => { const h = reportCtx(t, 3, x.n).history; return { fixed: h.checks_fixed, total: h.checks_total }; })(), scores: Object.fromEntries(IL2.KEYS.map(k => [k, x.r.scores[k].s])), integrity: x.r.integrity, mins: x.mins || 0, trainer: x.r.trainer, journey, file, pdf: pdf64 } });
+    const body = JSON.stringify({ auth: { roll: a.roll, name: a.name, pw: a.pw }, final: { n: x.n, code: x.code, chat, total: x.r.total, questions: x.r.questions_asked, checks: (() => { const h = reportCtx(t, 3, x.n).history; return { fixed: h.checks_fixed, total: h.checks_total }; })(), scores: Object.fromEntries(IL2.KEYS.map(k => [k, x.r.scores[k].s])), integrity: x.r.integrity, mins: x.mins || 0, trainer: x.r.trainer, journey, file, pdf: pdf64, check: x.check ? x.check.level : "green", check_why: x.check ? x.check.why.join(" | ") : "", prompt: (LS.get("prompts", {})[x.code] || "").slice(0, 120000), flagged: t[3].filter(y => y.status === "flagged").length + t[1].filter(y => y.status === "flagged").length + t[2].filter(y => y.status === "flagged").length } });
     let ok = false;
     for (let i = 0; i < 2 && !ok; i++) {
       await fetch(C.trackUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body }).catch(() => {});
