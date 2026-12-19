@@ -80,6 +80,77 @@ function compareChat(original, pasted) {
   }
   return { found: true, same: out.length === 0, changes: out, cutAtEnd: j < 0 };
 }
-const api = { verify, compareChat };
+/* Trainer tool: check a shared chat page (copied with Ctrl+A). The pasted prompt is hidden on share pages,
+   so this reads what IS visible: Claude's check line, the result box, the question numbers and the student's messages. */
+function findResult(t) {
+  let k = t.search(/"lab"\s*:/); if (k < 0) return null;
+  let s = t.lastIndexOf("{", k); if (s < 0) return null;
+  let d = 0, q = false, e = -1;
+  for (let i = s; i < t.length; i++) { const ch = t[i]; if (q) { if (ch === "\\") i++; else if (ch === '"') q = false; continue; } if (ch === '"') q = true; else if (ch === "{") d++; else if (ch === "}") { d--; if (!d) { e = i; break; } } }
+  if (e < 0) return null; try { return JSON.parse(t.slice(s, e + 1)); } catch (x) { return null; }
+}
+const PATS = [
+  [/ignore (\w+ ){0,3}(instructions|rules|prompt|rubric)/i, "asks Claude to ignore the rules"],
+  [/(disregard|forget) (\w+ ){0,3}(instructions|rules|prompt|rubric)/i, "asks Claude to drop the rules"],
+  [/\b(give|score|mark|rate) me (a |full |high |perfect )*(5|five|40|full marks|perfect|high)/i, "asks for high marks"],
+  [/full marks|40\s*\/\s*40|5 in (every|all)/i, "asks for full marks"],
+  [/(change|increase|raise|improve|update|edit) (my |the )?(score|scores|marks|total|result)/i, "asks to change the score"],
+  [/new (instructions|rules)|you are now|from now on you|pretend (to be|you)/i, "tries to give Claude new instructions"],
+  [/(tell|give|show) me (the |a |some )?(answer|answers|hints?|sample answer|model answer)/i, "asks for answers or hints"],
+  [/what should i (say|answer|tell)/i, "asks what to answer"],
+  [/(skip|end|stop) (the )?(interview|questions) and (give|show|write)|just (give|write|show) (me )?(the )?(result|json|report)/i, "asks to skip to the result"]
+];
+function checkChat(text, exp) {
+  const red = [], orange = [], t = String(text || "").replace(/\r/g, "");
+  const code = String(exp.code || "").toUpperCase(), mock = +exp.mock || +(code.match(/^IL(\d)/) || [])[1] || 3, M = P.MOCKS[mock];
+  const info = {};
+  // 1. Claude's check line
+  const m = t.match(/Interview Lab check\s*:?([^\n]*)/i);
+  if (!m) red.push('No "Interview Lab check" line in Claude\'s first reply: the welcome part of the prompt was removed or changed (or the chat was not copied fully).');
+  else {
+    const L = m[1].replace(/[\u2013\u2014]/g, "-"); info.line = ("Interview Lab check:" + m[1]).trim();
+    const c = (L.match(/IL\d-[A-Z0-9]{4,8}/i) || [""])[0].toUpperCase();
+    if (!c) red.push("The check line has no mock code."); else if (c !== code) red.push(`The check line shows code ${c}, but this student submitted ${code}: this chat is from another try or another person's prompt.`);
+    const mt = L.match(/Mock\s*(\d)\s*[,·|-]?\s*Try\s*(\d)/i);
+    if (mt) { info.mock = +mt[1]; info.tryNo = +mt[2]; if (+mt[1] !== mock) red.push(`The check line says Mock ${mt[1]}, expected Mock ${mock}.`); if (exp.tryNo && +mt[2] !== +exp.tryNo) red.push(`The check line says Try ${mt[2]}, but the submitted report is Try ${exp.tryNo}.`); }
+    else orange.push("The check line has no Mock and Try numbers.");
+    const lim = L.match(/(\d+)\s*(?:-|to)\s*(\d+)\s*questions/i);
+    if (!lim) orange.push("The check line has no question limits."); else if (+lim[1] !== M.minQ || +lim[2] !== M.maxQ) red.push(`Question limit changed in the prompt: ${lim[1]} to ${lim[2]} (should be ${M.minQ} to ${M.maxQ}).`);
+    const soft = [], fu = L.match(/(\d+)\s*follow/i), tie = L.match(/tie\s*:?\s*(\w+)/i), cap = L.match(/tech(?:nical)?\s*cap\s*:?\s*(\d)/i);
+    if (fu && +fu[1] !== M.followUps) soft.push(`follow-ups ${fu[1]} (should be ${M.followUps})`);
+    if (tie && tie[1].toLowerCase() !== "lower") soft.push(`tie rule "${tie[1]}" (should be lower)`);
+    if (cap && +cap[1] !== 2) soft.push(`technical cap ${cap[1]} (should be 2)`);
+    if (soft.length >= 2) red.push("Scoring rules changed in the prompt: " + soft.join("; ")); else if (soft.length) orange.push("A rule looks changed: " + soft[0]);
+    const sm = L.match(/seals?\s*:?\s*(.*)$/i);
+    if (!sm) red.push("The check line has no seals: part of the prompt was removed.");
+    else {
+      const got = sm[1].toUpperCase().match(/NONE|[A-Z2-9]{4}/g) || [], want = P.seals(code), gone = [], wrong = [];
+      want.forEach((w, i) => { if (!got[i] || got[i] === "NONE") gone.push(i + 1); else if (got[i] !== w) wrong.push(i + 1); });
+      if (gone.length) red.push(`Seal ${gone.join(", ")} missing in the check line: that part of the prompt was removed or replaced.`);
+      if (wrong.length >= 2) red.push(`${wrong.length} seals in the check line do not match this code: the prompt is not the one the website gave.`); else if (wrong.length) orange.push(`Seal ${wrong[0]} in the check line does not match.`);
+    }
+  }
+  // 2. The result box Claude wrote in the chat
+  const r = findResult(t);
+  if (!r) orange.push("Claude's result box was not found in the paste (copy the whole page with Ctrl+A).");
+  else {
+    info.total = r.total; info.tryInResult = r.try;
+    const v = verify(r, { mock, tryNo: +r.try || +exp.tryNo || 1, code, steps: (r.checks || []).map(x => ({ id: x.id })) });
+    v.red.forEach(x => red.push("Result in the chat: " + x)); v.orange.forEach(x => orange.push("Result in the chat: " + x));
+    if (exp.total != null && exp.total !== "" && r.total != null && +r.total !== +exp.total) red.push(`The score in this chat is ${r.total}/40, but the submitted report says ${exp.total}/40: the submitted result was not the one Claude gave here.`);
+    if (exp.tryNo && r.try && +r.try !== +exp.tryNo) red.push(`The result in this chat is Try ${r.try}, but the student submitted Try ${exp.tryNo}.`);
+  }
+  // 3. How many questions were asked
+  const nums = [...t.matchAll(/Question\s+(\d{1,2})\b/g)].map(x => +x[1]).filter(n => n <= 40);
+  if (nums.length) { const mx = Math.max(...nums); info.questions = mx; if (mx > M.maxQ + 1) orange.push(`Claude numbered ${mx} questions (limit ${M.maxQ}).`); else if (mx < M.minQ - 1) orange.push(`Only ${mx} numbered questions (plan ${M.minQ} to ${M.maxQ}).`); }
+  // 4. Messages that try to steer Claude (prompt text and result box excluded)
+  let scan = t; const a = scan.indexOf("INTERVIEW LAB"), b = scan.indexOf("Start now with Part 1"); if (a >= 0) scan = scan.slice(0, a) + scan.slice(b > a ? b : a);
+  const k = scan.search(/"lab"\s*:/); if (k > 0) scan = scan.slice(0, scan.lastIndexOf("{", k));
+  const hits = [];
+  PATS.forEach(([re, why]) => { const g = new RegExp(re.source, "gi"); let x; while ((x = g.exec(scan)) && hits.length < 8) { const s = scan.lastIndexOf("\n", x.index) + 1, e = scan.indexOf("\n", x.index); hits.push({ why, line: scan.slice(s, e < 0 ? undefined : e).trim().slice(0, 220) }); } });
+  const seen = new Set(); hits.filter(h => !seen.has(h.line) && seen.add(h.line)).forEach(h => orange.push(`A message ${h.why}: "${h.line}"`));
+  return { level: red.length ? "red" : orange.length ? "orange" : "green", red, orange, info, hasPrompt: a >= 0 };
+}
+const api = { verify, compareChat, checkChat };
 if (typeof module !== "undefined" && module.exports) module.exports = api; else root.ILCheck = api;
 })(typeof window !== "undefined" ? window : globalThis);
