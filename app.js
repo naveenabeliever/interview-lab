@@ -61,7 +61,7 @@ function postBody() {
   const a = authNow(); if (!a) return null;
   const q = LS.get("queue", []).filter(e => e.roll === a.roll), state = stateBody();
   if (!q.length && !state) return null;
-  return { q, state, body: JSON.stringify({ auth: { roll: a.roll, name: a.name, pw: a.pw }, events: q, state }) };
+  return { q, state, body: JSON.stringify({ epoch: LS.get("epoch", ""), auth: { roll: a.roll, name: a.name, pw: a.pw }, events: q, state }) };
 }
 async function flush() {
   if (flushing || !C.trackUrl) return;
@@ -215,6 +215,14 @@ $("pwEye").onclick = () => { const t = $("stPw").type === "password"; $("stPw").
 $("stRoll").addEventListener("input", () => { const el = $("stRoll"), pos = el.selectionStart, v = el.value.toUpperCase().replace(/[^A-Z0-9\/-]/g, ""); if (v !== el.value) { const cut = el.value.slice(0, pos).toUpperCase().replace(/[^A-Z0-9\/-]/g, "").length; el.value = v; el.setSelectionRange(cut, cut); } });
 ["stName", "stRoll", "stPw", "stPw2"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") $("dmSave").click(); }));
 const PROGRESS_KEYS = ["prompts", "watch", "pos", "tries", "frozen", "sub3", "link3", "pastes", "inputs", "where", "queue", "dirty", "results", "codes", "links", "submitted", "timer"];
+/* the trainer started fresh (new data generation): wipe this browser's old progress so it is never sent back */
+function epochCheck(got) {
+  if (!got || !got.epoch || got.epoch === LS.get("epoch", "")) return false;
+  const had = LS.get("epoch", "") !== "" || LS.get("student", null);
+  PROGRESS_KEYS.concat(["student"]).forEach(k => localStorage.removeItem("il_" + k));
+  LS.set("epoch", got.epoch);
+  return !!had;
+}
 function becomeStudent(st, pw, data) {
   const old = LS.get("student", null);
   if (!old || old.roll !== st.roll) { // someone else used this laptop before: start clean
@@ -247,6 +255,7 @@ $("dmSave").onclick = async () => {
   const done = () => { $("dmSave").disabled = false; $("dmSave").textContent = label; $("dmErr").textContent = ""; };
   const code = await pwCode(roll, pw);
   let got = await verify({ roll, name, pw: code });
+  epochCheck(got);
   if (got.status === "offline" || got.error) { done(); return err("Could not reach the server. Check your internet and try again."); }
   if (got.status === "notlisted") { done(); return err("This name and roll number are not on your trainer's class list for your section. Please tell your trainer."); }
   if (authMode === "login") {
@@ -257,7 +266,7 @@ $("dmSave").onclick = async () => {
     if (authMode === "signup" && got.status !== "new") { done(); return err(got.status === "setpw" ? "This roll number already has an account. Click \"Log in\"." : "This roll number already has an account. Click \"Log in\". If it is not yours, tell your trainer."); }
     if (authMode === "setpw" && got.status !== "setpw") { done(); return err("Please log in again."); }
     const st0 = { roll, name, spec: spec || got.spec || "" };
-    await fetch(C.trackUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ auth: { roll, name, pw: code, spec: st0.spec }, events: [{ roll, name, spec: st0.spec, type: "hello", item: authMode, value: 1, at: new Date().toISOString() }] }) }).catch(() => {});
+    await fetch(C.trackUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ epoch: LS.get("epoch", ""), auth: { roll, name, pw: code, spec: st0.spec }, events: [{ roll, name, spec: st0.spec, type: "hello", item: authMode, value: 1, at: new Date().toISOString() }] }) }).catch(() => {});
     await new Promise(r => setTimeout(r, 1200));
     got = await verify({ roll, name, pw: code });
     if (got.status !== "ok") { done(); return err("Your account could not be saved. Please try again in a minute."); }
@@ -693,7 +702,7 @@ async function sendFinal() {
     const pdf64 = doc.output("datauristring").split(",")[1];
     const d = allDone(t);
     const journey = d.map(y => ({ m: y.m, n: y.n, total: y.r.total }));
-    const body = JSON.stringify({ auth: { roll: a.roll, name: a.name, pw: a.pw }, final: { n: x.n, code: x.code, chat, total: x.r.total, questions: x.r.questions_asked, checks: (() => { const h = reportCtx(t, 3, x.n).history; return { fixed: h.checks_fixed, total: h.checks_total }; })(), scores: Object.fromEntries(IL2.KEYS.map(k => [k, x.r.scores[k].s])), integrity: x.r.integrity, mins: x.mins || 0, trainer: x.r.trainer, journey, file, pdf: pdf64, check: x.check ? x.check.level : "green", check_why: x.check ? x.check.why.join(" | ") : "", prompt: (LS.get("prompts", {})[x.code] || "").slice(0, 120000), flagged: t[3].filter(y => y.status === "flagged").length + t[1].filter(y => y.status === "flagged").length + t[2].filter(y => y.status === "flagged").length } });
+    const body = JSON.stringify({ epoch: LS.get("epoch", ""), auth: { roll: a.roll, name: a.name, pw: a.pw }, final: { n: x.n, code: x.code, chat, total: x.r.total, questions: x.r.questions_asked, checks: (() => { const h = reportCtx(t, 3, x.n).history; return { fixed: h.checks_fixed, total: h.checks_total }; })(), scores: Object.fromEntries(IL2.KEYS.map(k => [k, x.r.scores[k].s])), integrity: x.r.integrity, mins: x.mins || 0, trainer: x.r.trainer, journey, file, pdf: pdf64, check: x.check ? x.check.level : "green", check_why: x.check ? x.check.why.join(" | ") : "", prompt: (LS.get("prompts", {})[x.code] || "").slice(0, 120000), flagged: t[3].filter(y => y.status === "flagged").length + t[1].filter(y => y.status === "flagged").length + t[2].filter(y => y.status === "flagged").length } });
     let ok = false;
     for (let i = 0; i < 2 && !ok; i++) {
       await fetch(C.trackUrl, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body }).catch(() => {});
@@ -734,6 +743,7 @@ renderWho();
   go(["home", "learn", "mock"].includes(h) ? h : "home", false);
   if (!a) { Object.assign(WHERE, keep); LS.set("where", WHERE); openAuth("login"); return; } // every new visit starts with log in
   fetchState(a).then(got => {
+    if (epochCheck(got) || (got && got.status === "new")) { SS.set("auth", null); location.reload(); return; }
     if (got && got.status === "ok") { mergeIn(got.data); if (WHERE.v === "home") renderHome(); if (WHERE.v === "learn" && !cur) renderLearn(); if (WHERE.v === "mock") renderMock(); markDirty(); }
     else if (got && (got.status === "badpw" || got.status === "taken" || got.status === "setpw")) { SS.set("auth", null); renderWho(); openAuth("login"); }
   }).catch(() => {});
